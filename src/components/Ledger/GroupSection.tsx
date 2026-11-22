@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus } from "lucide-react";
 import { Button } from "../ui/button";
 import { EntryRow } from "./EntryRow";
 import { LEDGER_LG_CELL, LEDGER_XL_CELL, LedgerColGroup } from "./ledgerColumns";
-import type { MonthlyConcept, MonthlyEntry, MonthlyGroup } from "../../types/ledger";
+import type { MonthlyConcept, MonthlyEntry, MonthlyGroup, PayrollBoundary } from "../../types/ledger";
 import { money } from "../../utils/civilDate";
 
 interface Props {
@@ -22,6 +22,9 @@ interface Props {
   onEdit: (entry: MonthlyEntry) => void;
   onDelete: (entry: MonthlyEntry) => void;
   onAssign?: (entry: MonthlyEntry) => void;
+  payrollBoundaryFor?: (entry: MonthlyEntry) => PayrollBoundary | undefined;
+  onMarkPayroll?: (entry: MonthlyEntry) => void;
+  onUnmarkPayroll?: (boundary: PayrollBoundary) => void;
   /** Nothing in the group matches the search; it stays mounted so its folds are kept. */
   hidden?: boolean;
   /** While searching, concept folds come from here instead of the group's own ones (kept for afterwards). */

@@ -294,6 +294,48 @@ export interface ImportRow {
   pasanacoParticipantId?: string | null;
   pasanacoQuotaMonth?: CivilDate | null;
   pasanacoQuotaLabel?: string | null;
+  /** Financial month (first day) this row opens as payroll. */
+  payrollPeriodMonth?: CivilDate | null;
+  /** For a row on the same day as a payroll: whether it happened after it. */
+  afterPayrollOnSameDay?: boolean | null;
+  needsPayrollDecision?: boolean;
+  suggestedAfterPayroll?: boolean | null;
+  /** Financial month ("yyyy-MM") the row will belong to. */
+  financialMonth?: string | null;
+}
+
+export interface PayrollBoundary {
+  id: string;
+  year: number;
+  month: number;
+  receivedOn: CivilDate;
+  payrollEntryId: string;
+  payrollDescription?: string | null;
+  payrollAmount: number;
+}
+
+export interface PayrollReviewItem {
+  id: string;
+  description?: string | null;
+  conceptName?: string | null;
+  direction: EntryDirection;
+  amount: number;
+  dueDate: CivilDate;
+  valueDate?: CivilDate | null;
+  sameDayAsPayroll: boolean;
+  canMove: boolean;
+  reason?: string | null;
+  linkedEntries: number;
+}
+
+export interface PayrollReview {
+  boundary: PayrollBoundary;
+  previousYear: number;
+  previousMonth: number;
+  previousClosed: boolean;
+  currentClosed: boolean;
+  expensesToMove: PayrollReviewItem[];
+  pendingForecasts: PayrollReviewItem[];
 }
 
 export interface ImportPlannedAllocation {
@@ -501,6 +543,8 @@ export interface CreateLedgerEntryPayload {
   forecastAmount: number;
   actualAmount?: number | null;
   valueDate?: CivilDate | null;
+  /** Same day as a payroll: whether it happened after it. */
+  afterPayrollOnSameDay?: boolean | null;
   description?: string | null;
   notes?: string | null;
 }

@@ -29,8 +29,10 @@ import {
   type MonthlyEntry,
   type MonthlyGroup,
   type MonthlySummary,
+  type PayrollBoundary,
 } from "../../types/ledger";
-import { nextMonth, previousMonth } from "../../utils/civilDate";
+import { monthLabel, nextMonth, previousMonth } from "../../utils/civilDate";
+import { PayrollReviewDialog } from "../../components/Ledger/PayrollReviewDialog";
 
 interface EntryDialogState {
   open: boolean;
@@ -70,6 +72,8 @@ export function LedgerMonthPage() {
   const [renameTarget, setRenameTarget] = useState<MonthlyConcept | null>(null);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [payrollBoundaries, setPayrollBoundaries] = useState<PayrollBoundary[]>([]);
+  const [payrollReviewId, setPayrollReviewId] = useState<string | null>(null);
   /** Groups folded down to their header, by groupId (all expanded by default). */
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   /** Survives month changes. */
@@ -87,7 +91,12 @@ export function LedgerMonthPage() {
     setPageError(null);
 
     try {
-      setSummary(await LedgerService.getMonth(targetYear, targetMonth));
+      const [monthSummary, boundaries] = await Promise.all([
+        LedgerService.getMonth(targetYear, targetMonth),
+        LedgerService.getPayrollBoundaries().catch(() => [] as PayrollBoundary[]),
+      ]);
+      setSummary(monthSummary);
+      setPayrollBoundaries(boundaries);
     } catch (error) {
       setSummary(null);
       setPageError(ledgerErrorMessage(error, "No se ha podido cargar el mes."));
@@ -248,7 +257,34 @@ export function LedgerMonthPage() {
     searchInputRef.current?.focus();
   };
 
+  const payrollByEntry = useMemo(
+    () => new Map(payrollBoundaries.map((boundary) => [boundary.payrollEntryId, boundary])),
+    [payrollBoundaries],
+  );
+
+  const handleMarkPayroll = (entry: MonthlyEntry) => {
+    const date = entry.valueDate ?? entry.dueDate;
+    const [entryYear, entryMonth] = date.split("-").map(Number);
+    const next = nextMonth(entryYear, entryMonth);
+    const forNext = window.confirm(
+      `¿Esta nómina abre ${monthLabel(next.year, next.month)}?\n\nAceptar = ${monthLabel(next.year, next.month)} · Cancelar = ${monthLabel(entryYear, entryMonth)}`,
+    );
+    const target = forNext ? next : { year: entryYear, month: entryMonth };
+    void mutate(async () => {
+      const boundary = await LedgerService.markPayroll(entry.id, target.year, target.month);
+      setPayrollReviewId(boundary.id);
+    });
+  };
+
+  const handleUnmarkPayroll = (boundary: PayrollBoundary) => {
+    if (!window.confirm(`¿Quitar la marca de nómina de ${monthLabel(boundary.year, boundary.month)}? Los gastos ya movidos se quedan donde están.`)) return;
+    void mutate(() => LedgerService.removePayroll(boundary.id));
+  };
+
   const rowHandlers = {
+    payrollBoundaryFor: (entry: MonthlyEntry) => payrollByEntry.get(entry.id),
+    onMarkPayroll: handleMarkPayroll,
+    onUnmarkPayroll: handleUnmarkPayroll,
     onConfirm: setConfirmTarget,
     onUnconfirm: (entry: MonthlyEntry) => void mutate(() => LedgerService.unconfirmEntry(entry.id)),
     onSkip: (entry: MonthlyEntry) => void mutate(() => LedgerService.skipEntry(entry.id)),
@@ -437,6 +473,12 @@ export function LedgerMonthPage() {
       <OwnTransferDialog
         open={transferOpen}
         onOpenChange={setTransferOpen}
+        onDone={() => void load(year, month, true)}
+      />
+
+      <PayrollReviewDialog
+        boundaryId={payrollReviewId}
+        onOpenChange={(open) => !open && setPayrollReviewId(null)}
         onDone={() => void load(year, month, true)}
       />
 

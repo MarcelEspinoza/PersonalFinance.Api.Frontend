@@ -1,7 +1,7 @@
-import { Check, HandCoins, MinusCircle, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Check, HandCoins, MinusCircle, Pencil, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import { Button } from "../ui/button";
-import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledger";
-import { money, shortDate } from "../../utils/civilDate";
+import { EntryDirection, EntryStatus, type MonthlyEntry, type PayrollBoundary } from "../../types/ledger";
+import { money, monthLabel, shortDate } from "../../utils/civilDate";
 import { LEDGER_LG_CELL, LEDGER_XL_CELL } from "./ledgerColumns";
 
 const STATUS_STYLES: Record<EntryStatus, { label: string; className: string }> = {
@@ -35,6 +35,9 @@ interface Props {
   onDelete: (entry: MonthlyEntry) => void;
   /** Manda el movimiento a la liquidación abierta de mamá o Vane. */
   onAssign?: (entry: MonthlyEntry) => void;
+  payrollBoundaryFor?: (entry: MonthlyEntry) => PayrollBoundary | undefined;
+  onMarkPayroll?: (entry: MonthlyEntry) => void;
+  onUnmarkPayroll?: (boundary: PayrollBoundary) => void;
 }
 
 export function EntryRow({
@@ -48,7 +51,11 @@ export function EntryRow({
   onEdit,
   onDelete,
   onAssign,
+  payrollBoundaryFor,
+  onMarkPayroll,
+  onUnmarkPayroll,
 }: Props) {
+  const payroll = payrollBoundaryFor?.(entry);
   const allocated = entry.settlementAllocatedAmount ?? 0;
   const settled = entry.settlementSettledAmount ?? 0;
   const fullyAllocated = allocated > 0 && entry.remaining <= 0;
@@ -80,6 +87,14 @@ export function EntryRow({
               title="Generado por una regla recurrente"
             >
               auto
+            </span>
+          )}
+          {payroll && (
+            <span
+              className="shrink-0 rounded border border-positive/40 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-positive"
+              title={`Esta nómina abre ${monthLabel(payroll.year, payroll.month)}`}
+            >
+              nómina
             </span>
           )}
         </div>
@@ -186,6 +201,18 @@ export function EntryRow({
                 <MinusCircle />
               </Button>
             ))}
+
+          {confirmed && entry.direction === EntryDirection.In && (payroll ? onUnmarkPayroll : onMarkPayroll) && (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={payroll ? "Quitar la marca de nómina" : "Marcar como nómina (abre un mes)"}
+              disabled={busy}
+              onClick={() => (payroll ? onUnmarkPayroll?.(payroll) : onMarkPayroll?.(entry))}
+            >
+              <Wallet className={payroll ? "text-positive" : undefined} />
+            </Button>
+          )}
 
           {onAssign && (
             <Button

@@ -21,6 +21,7 @@ import {
   Undo2,
   Upload,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -30,6 +31,7 @@ import { Label } from "../../components/ui/label";
 import { ImportAssistantPanel } from "../../components/Imports/ImportAssistantPanel";
 import { ImportConceptPicker } from "../../components/Imports/ImportConceptPicker";
 import { PlannedEntryPickerDialog } from "../../components/Imports/PlannedEntryPickerDialog";
+import { PayrollReviewDialog } from "../../components/Ledger/PayrollReviewDialog";
 import { SharedExpenseDialog } from "../../components/Imports/SharedExpenseDialog";
 import {
   directionForAmount,
@@ -66,7 +68,24 @@ import type {
   UpdateLedgerEntryPayload,
 } from "../../types/ledger";
 import { useImportProgress } from "../../contexts/ImportProgressContext";
-import { money, shortDate } from "../../utils/civilDate";
+import { money, monthLabel, shortDate } from "../../utils/civilDate";
+
+function monthName(firstDay: string): string {
+  return monthLabel(Number(firstDay.slice(0, 4)), Number(firstDay.slice(5, 7)));
+}
+
+/** A payroll can open the month it was received in or the next one; the next one comes first. */
+function payrollMonthOptions(row: ImportRow) {
+  const received = row.settledDate ?? row.valueDate;
+  const year = Number(received.slice(0, 4));
+  const month = Number(received.slice(5, 7));
+  const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+  return [next, { year, month }].map((option) => ({
+    ...option,
+    key: `${option.year}-${option.month}`,
+    label: monthLabel(option.year, option.month),
+  }));
+}
 
 const findingStyle: Record<string, { box: string; icon: ReactNode }> = {
   ok: { box: "border-positive/30 bg-positive-soft/40", icon: <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" /> },
@@ -201,6 +220,7 @@ export function ImportsPage() {
   const [saveConceptRule, setSaveConceptRule] = useState(true);
   const [creatingConcept, setCreatingConcept] = useState(false);
   const [splitRow, setSplitRow] = useState<ImportRow | null>(null);
+  const [payrollBoundaryId, setPayrollBoundaryId] = useState<string | null>(null);
   const [sharedExpenseRow, setSharedExpenseRow] = useState<ImportRow | null>(null);
   const [settlementRow, setSettlementRow] = useState<ImportRow | null>(null);
   const [settlementTargets, setSettlementTargets] = useState<ImportSplitTarget[]>([]);
@@ -559,6 +579,7 @@ export function ImportsPage() {
       setMessage(
         `Importación aplicada: ${result.applied} movimientos; ${result.matchedForecasts} previsiones actualizadas.${settlementText}`,
       );
+      if (result.payrollBoundaryIds?.length) setPayrollBoundaryId(result.payrollBoundaryIds[result.payrollBoundaryIds.length - 1]);
       // Applied batches have no planned candidates (the endpoint rejects them).
       await reloadReview(review.id, false);
     } catch (err) {
@@ -799,6 +820,32 @@ export function ImportsPage() {
       setBusy(false);
     }
   };
+
+  const runRowAction = async (action: () => Promise<void>, fallback: string) => {
+    if (!review) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await reloadReview(review.id);
+    } catch (err) {
+      setError(ledgerErrorMessage(err, fallback));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const markRowPayroll = (row: ImportRow, year: number, month: number) => review && runRowAction(
+    () => LedgerService.setImportRowPayroll(review.id, row.id, year, month),
+    "No se ha podido marcar la nómina.");
+
+  const clearRowPayroll = (row: ImportRow) => review && runRowAction(
+    () => LedgerService.clearImportRowPayroll(review.id, row.id),
+    "No se ha podido quitar la marca de nómina.");
+
+  const setRowPayrollOrder = (row: ImportRow, after: boolean) => review && runRowAction(
+    () => LedgerService.setImportRowPayrollOrder(review.id, row.id, after),
+    "No se ha podido guardar si fue antes o después de la nómina.");
 
   const unlinkObligation = async (row: ImportRow) => {
     if (!review) return;
@@ -1696,6 +1743,56 @@ export function ImportsPage() {
                                 <CalendarClock className="h-3.5 w-3.5" /> Descontar de un previsto…
                               </Button>
                             ) : null}
+                            {row.payrollPeriodMonth ? (
+                              <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-positive/30 bg-positive-soft/40 py-0.5 pl-2 pr-1 text-xs text-positive">
+                                <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span className="min-w-0 break-words pr-1">
+                                  Nómina: abre {monthName(row.payrollPeriodMonth)}
+                                </span>
+                                {reviewOpen && row.status === "Pending" && (
+                                  <button
+                                    type="button"
+                                    className="shrink-0 rounded-full p-0.5 hover:bg-positive/15 disabled:opacity-50"
+                                    title="Quitar la marca de nómina"
+                                    aria-label="Quitar la marca de nómina"
+                                    disabled={busy}
+                                    onClick={() => void clearRowPayroll(row)}
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            ) : reviewOpen && row.status === "Pending" && row.amount > 0 && !splitSummary ? (
+                              <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                                <Wallet className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                {payrollMonthOptions(row).map((option) => (
+                                  <Button key={option.key} type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
+                                    disabled={busy} onClick={() => void markRowPayroll(row, option.year, option.month)}>
+                                    Es la nómina de {option.label}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : null}
+                            {reviewOpen && row.status === "Pending" && (row.needsPayrollDecision || row.afterPayrollOnSameDay != null) && (
+                              <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs">
+                                <span>Mismo día que la nómina. ¿Fue antes o después de cobrarla?</span>
+                                {[false, true].map((after) => (
+                                  <Button key={String(after)} type="button" size="sm"
+                                    variant={row.afterPayrollOnSameDay === after ? "default" : "outline"}
+                                    className="h-6 px-2 text-xs" disabled={busy}
+                                    onClick={() => void setRowPayrollOrder(row, after)}>
+                                    {after ? "Después" : "Antes"}
+                                    {row.afterPayrollOnSameDay == null && row.suggestedAfterPayroll === after ? " (sugerido)" : ""}
+                                  </Button>
+                                ))}
+                              </div>
+                            )}
+                            {reviewOpen && row.status === "Pending" && row.financialMonth &&
+                              row.financialMonth !== row.valueDate.slice(0, 7) && !row.payrollPeriodMonth && (
+                              <span className="text-xs text-muted-foreground">
+                                Cuenta en {monthName(`${row.financialMonth}-01`)} (después de la nómina)
+                              </span>
+                            )}
                             {row.pasanacoParticipantId && (
                               <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-positive/30 bg-positive-soft/40 py-0.5 pl-2 pr-1 text-xs text-positive">
                                 <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1841,6 +1938,12 @@ export function ImportsPage() {
         }}
         onUnlink={() => void savePlannedLink(null)}
         onClose={closePlannedPicker}
+      />
+
+      <PayrollReviewDialog
+        boundaryId={payrollBoundaryId}
+        onOpenChange={(open) => !open && setPayrollBoundaryId(null)}
+        onDone={() => setMessage("Listo: el mes de la nómina está al día.")}
       />
 
       <Dialog open={settlementRow !== null} onOpenChange={(open) => !open && !settlementSaving && setSettlementRow(null)}>

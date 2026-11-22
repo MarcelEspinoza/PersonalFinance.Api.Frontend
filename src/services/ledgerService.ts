@@ -22,6 +22,8 @@ import type {
   MonthlyEntry,
   MonthlySummary,
   OwnTransferPayload,
+  PayrollBoundary,
+  PayrollReview,
   PlannedCandidate,
   SeedChartOfAccountsResult,
   UpdateAccountInput,
@@ -51,8 +53,16 @@ export const LedgerService = {
   },
 
   createEntry: async (payload: CreateLedgerEntryPayload): Promise<MonthlyEntry> => {
-    const { data } = await apiClient.post<MonthlyEntry>("/ledger-entries", payload);
-    return data;
+    try {
+      const { data } = await apiClient.post<MonthlyEntry>("/ledger-entries", payload);
+      return data;
+    } catch (error) {
+      const message = ledgerErrorMessage(error, "");
+      if (payload.afterPayrollOnSameDay != null || !message.includes("mismo día que la nómina")) throw error;
+      const after = window.confirm(`${message}\n\nAceptar = después de cobrarla · Cancelar = antes`);
+      const { data } = await apiClient.post<MonthlyEntry>("/ledger-entries", { ...payload, afterPayrollOnSameDay: after });
+      return data;
+    }
   },
 
   createOwnTransfer: async (payload: OwnTransferPayload): Promise<MonthlyEntry[]> => {
@@ -238,11 +248,12 @@ export const LedgerService = {
 
   applyImport: async (
     batchId: string,
-  ): Promise<{ applied: number; matchedForecasts: number; settlementPayments?: number; batchId: string }> => {
+  ): Promise<{ applied: number; matchedForecasts: number; settlementPayments?: number; payrollBoundaryIds?: string[]; batchId: string }> => {
     const { data } = await apiClient.post<{
       applied: number;
       matchedForecasts: number;
       settlementPayments?: number;
+      payrollBoundaryIds?: string[];
       batchId: string;
     }>(
       `/imports/${batchId}/apply`,
@@ -327,6 +338,47 @@ export const LedgerService = {
 
   clearImportRowPasanacoQuota: async (batchId: string, rowId: string): Promise<void> => {
     await apiClient.delete(`/imports/${batchId}/rows/${rowId}/pasanaco-quota`);
+  },
+
+  setImportRowPayroll: async (batchId: string, rowId: string, year: number, month: number): Promise<void> => {
+    await apiClient.put(`/imports/${batchId}/rows/${rowId}/payroll`, { year, month });
+  },
+
+  clearImportRowPayroll: async (batchId: string, rowId: string): Promise<void> => {
+    await apiClient.delete(`/imports/${batchId}/rows/${rowId}/payroll`);
+  },
+
+  setImportRowPayrollOrder: async (batchId: string, rowId: string, after: boolean | null): Promise<void> => {
+    await apiClient.put(`/imports/${batchId}/rows/${rowId}/payroll-order`, { after });
+  },
+
+  getPayrollBoundaries: async (): Promise<PayrollBoundary[]> => {
+    const { data } = await apiClient.get<PayrollBoundary[]>("/payroll-boundaries");
+    return data;
+  },
+
+  markPayroll: async (entryId: string, year: number, month: number): Promise<PayrollBoundary> => {
+    const { data } = await apiClient.post<PayrollBoundary>(`/ledger-entries/${entryId}/payroll`, { year, month });
+    return data;
+  },
+
+  removePayroll: async (boundaryId: string): Promise<void> => {
+    await apiClient.delete(`/payroll-boundaries/${boundaryId}`);
+  },
+
+  getPayrollReview: async (boundaryId: string): Promise<PayrollReview> => {
+    const { data } = await apiClient.get<PayrollReview>(`/payroll-boundaries/${boundaryId}/review`);
+    return data;
+  },
+
+  movePayrollEntries: async (boundaryId: string, entryIds: string[]): Promise<number> => {
+    const { data } = await apiClient.post<{ moved: number }>(`/payroll-boundaries/${boundaryId}/move-entries`, { entryIds });
+    return data.moved;
+  },
+
+  movePayrollForecasts: async (boundaryId: string, entryIds: string[]): Promise<number> => {
+    const { data } = await apiClient.post<{ moved: number }>(`/payroll-boundaries/${boundaryId}/move-forecasts`, { entryIds });
+    return data.moved;
   },
 };
 
