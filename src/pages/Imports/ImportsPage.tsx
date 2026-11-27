@@ -74,6 +74,8 @@ const findingStyle: Record<string, { box: string; icon: ReactNode }> = {
   info: { box: "bg-muted/30", icon: <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> },
 };
 
+const SHARED_EXPENSE_CONCEPT_NAME = "Anticipos y devoluciones de gastos compartidos";
+
 const explainReviewPrompt =
   "Explícame la revisión con este formato: En resumen (1–2 líneas), Qué hacer (máximo 5 pasos numerados) y Detalle (una línea por aviso). Sé breve.";
 
@@ -456,6 +458,16 @@ export function ImportsPage() {
     } finally {
       setCreatingConcept(false);
     }
+  };
+
+  const splitConceptOptions = (amount: number) => {
+    const rowKind = amount >= 0 ? ConceptKind.Income : ConceptKind.Expense;
+    const ownAccountConceptIds = new Set(accounts.map((account) => account.transferConceptId).filter(Boolean));
+    return (review?.concepts ?? []).filter((concept) => {
+      const kind = concept.kind.toLowerCase();
+      return kind === rowKind || (kind === ConceptKind.Transfer &&
+        concept.name !== SHARED_EXPENSE_CONCEPT_NAME && !ownAccountConceptIds.has(concept.id));
+    });
   };
 
   const openSplitRow = (row: ImportRow) => {
@@ -1923,6 +1935,7 @@ export function ImportsPage() {
               <p className="text-sm text-muted-foreground">
                 Reparte el importe entre 2 o 3 conceptos. Las partes deben sumar exactamente el total del banco.
                 {" "}Puedes vincular cada parte a un previsto o una liquidación; solo se saldarán al aplicar el lote.
+                {" "}Si una parte la pagó otra persona, usa «Dinero de paso (no es mío)» para que no cuente como gasto tuyo.
               </p>
               {splitTargetsLoading && <p role="status" className="text-sm text-muted-foreground">Cargando pendientes…</p>}
               {splitTargetsError && (
@@ -1942,11 +1955,9 @@ export function ImportsPage() {
                       </Label>
                       <ImportConceptPicker
                         id={`split-concept-${index}`}
-                        concepts={(review?.concepts ?? []).filter(concept => concept.kind.toLowerCase() ===
-                          (splitRow.amount >= 0 ? ConceptKind.Income : ConceptKind.Expense))}
+                        concepts={splitConceptOptions(splitRow.amount)}
                         value={part.conceptId}
                         placeholder="Selecciona un concepto"
-                        showKind={false}
                         label={`Categoría de la parte ${index + 1}`}
                         onChange={value => setSplitParts(current => current.map((item, itemIndex) =>
                           itemIndex === index ? { ...item, conceptId: value, target: "", search: "" } : item))}
