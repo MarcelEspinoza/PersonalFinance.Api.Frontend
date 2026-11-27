@@ -298,6 +298,8 @@ export interface ImportRow {
   payrollPeriodMonth?: CivilDate | null;
   /** For a row on the same day as a payroll: whether it happened after it. */
   afterPayrollOnSameDay?: boolean | null;
+  /** The user answered that this payroll-concept income does not open a month (extra payment). */
+  payrollDeclined?: boolean;
   needsPayrollDecision?: boolean;
   suggestedAfterPayroll?: boolean | null;
   /** Financial month ("yyyy-MM") the row will belong to. */

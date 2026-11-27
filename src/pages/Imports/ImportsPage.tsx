@@ -74,6 +74,8 @@ function monthName(firstDay: string): string {
   return monthLabel(Number(firstDay.slice(0, 4)), Number(firstDay.slice(5, 7)));
 }
 
+const PAYROLL_CONCEPT_NAME = "Nómina";
+
 /** A payroll can open the month it was received in or the next one; the next one comes first. */
 function payrollMonthOptions(row: ImportRow) {
   const received = row.settledDate ?? row.valueDate;
@@ -1119,6 +1121,16 @@ export function ImportsPage() {
     () => new Map((review?.concepts ?? []).map((concept) => [concept.id, concept.name] as const)),
     [review],
   );
+  const payrollQuestionRows = useMemo(() => {
+    const payrollConceptIds = new Set((review?.concepts ?? [])
+      .filter((concept) => concept.kind.toLowerCase() === "income" && concept.name.toLowerCase() === PAYROLL_CONCEPT_NAME.toLowerCase())
+      .map((concept) => concept.id));
+    return (review?.rows ?? []).filter((row) => {
+      const conceptId = row.confirmedConceptId ?? row.suggestedConceptId;
+      return row.status === "Pending" && row.amount > 0 && !row.allocations?.length &&
+        !row.payrollPeriodMonth && !row.payrollDeclined && conceptId != null && payrollConceptIds.has(conceptId);
+    });
+  }, [review]);
   const plannedById = useMemo(
     () => new Map(plannedCandidates.map((candidate) => [candidate.id, candidate] as const)),
     [plannedCandidates],
@@ -1463,9 +1475,15 @@ export function ImportsPage() {
                   Clasificar automáticamente
                 </Button>
               )}
-              <Button data-tour="import-apply" onClick={() => void apply()} disabled={busy || review.status === "Applied" || review.rows.length === 0}>{busy ? "Aplicando…" : "Aplicar lote"}</Button>
+              <Button data-tour="import-apply" onClick={() => void apply()} disabled={busy || review.status === "Applied" || review.rows.length === 0 || payrollQuestionRows.length > 0}>{busy ? "Aplicando…" : "Aplicar lote"}</Button>
             </div>
           </div>
+          {review.status !== "Applied" && payrollQuestionRows.length > 0 && (
+            <div className="border-b bg-warning-soft px-4 py-3 text-sm text-warning">
+              Hay {payrollQuestionRows.length === 1 ? "una nómina" : `${payrollQuestionRows.length} nóminas`} sin contestar
+              (fila {payrollQuestionRows.map((row) => row.rowNumber).join(", ")}). Indica qué mes abre o si es una paga extra para poder aplicar el lote.
+            </div>
+          )}
           {review.rows.length === 0 && (
             <div className="border-b bg-warning-soft px-4 py-3 text-sm text-warning">
               Este lote está vacío. Pulsa <strong>Cancelar y elegir otro</strong> y vuelve a importar el CSV.
@@ -1775,14 +1793,22 @@ export function ImportsPage() {
                                 )}
                               </div>
                             ) : reviewOpen && row.status === "Pending" && row.amount > 0 && !splitSummary ? (
-                              <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                              <div className={`flex flex-wrap items-center gap-x-2 text-xs ${payrollQuestionRows.includes(row) ? "rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1" : ""}`}>
                                 <Wallet className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                {payrollQuestionRows.includes(row) && <span>¿Qué nómina es?</span>}
                                 {payrollMonthOptions(row).map((option) => (
                                   <Button key={option.key} type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
                                     disabled={busy} onClick={() => void markRowPayroll(row, option.year, option.month)}>
                                     Es la nómina de {option.label}
                                   </Button>
                                 ))}
+                                {payrollQuestionRows.includes(row) && (
+                                  <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
+                                    disabled={busy} onClick={() => void clearRowPayroll(row)}>
+                                    Paga extra (no abre mes)
+                                  </Button>
+                                )}
+                                {row.payrollDeclined && <span className="text-muted-foreground">Paga extra: no abre mes</span>}
                               </div>
                             ) : null}
                             {reviewOpen && row.status === "Pending" && (row.needsPayrollDecision || row.afterPayrollOnSameDay != null) && (
