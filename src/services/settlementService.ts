@@ -10,6 +10,29 @@ export interface SettlementPerson {
   openSettlements: number;
   /** How the name shows up in the bank; transfers containing it are booked automatically. */
   bankName?: string | null;
+  /** Fixed lines added to every new settlement with this person. */
+  recurringLines?: SettlementRecurringLine[];
+}
+
+export interface SettlementRecurringLine {
+  id: string;
+  counterpartyId: string;
+  kind: SettlementLineKind;
+  description: string;
+  amount: number;
+  /** Concept of the receipt the line is linked to automatically once paid. */
+  conceptId?: string | null;
+  conceptName?: string | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface SaveSettlementRecurringLine {
+  kind: SettlementLineKind;
+  description: string;
+  amount: number;
+  conceptId?: string | null;
+  isActive?: boolean | null;
 }
 
 export interface SettlementLine {
@@ -113,6 +136,35 @@ export const settlementService = {
   async updatePerson(id: string, name: string, phoneNumber: string | null, bankName: string | null): Promise<SettlementPerson> {
     const { data } = await apiClient.put<SettlementPerson>(`${base}/people/${id}`, { name, phoneNumber, bankName });
     return data;
+  },
+
+  async getRecurringLines(personId: string): Promise<SettlementRecurringLine[]> {
+    const { data } = await apiClient.get<SettlementRecurringLine[]>(`${base}/people/${personId}/recurring-lines`);
+    return data;
+  },
+
+  async createRecurringLine(personId: string, payload: SaveSettlementRecurringLine): Promise<SettlementRecurringLine> {
+    const { data } = await apiClient.post<SettlementRecurringLine>(
+      `${base}/people/${personId}/recurring-lines`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateRecurringLine(
+    personId: string,
+    lineId: string,
+    payload: SaveSettlementRecurringLine,
+  ): Promise<SettlementRecurringLine> {
+    const { data } = await apiClient.put<SettlementRecurringLine>(
+      `${base}/people/${personId}/recurring-lines/${lineId}`,
+      payload,
+    );
+    return data;
+  },
+
+  async deleteRecurringLine(personId: string, lineId: string): Promise<void> {
+    await apiClient.delete(`${base}/people/${personId}/recurring-lines/${lineId}`);
   },
 
   async list(): Promise<SettlementSummary[]> {
