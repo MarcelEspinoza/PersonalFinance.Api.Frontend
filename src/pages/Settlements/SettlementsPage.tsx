@@ -9,6 +9,12 @@ import {
 } from '../../services/settlementService';
 import { SettlementDetailPanel, balanceText, balanceTone } from './SettlementDetailPanel';
 import { SettlementPeopleDialog } from './SettlementPeopleDialog';
+import { getDashboardProjection } from '../../services/dashboardService';
+
+type SettlementTab = 'month' | 'future' | 'paid';
+
+const lastDayOf = (year: number, month: number) =>
+  `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
 
 const firstDayOfMonth = () => {
   const now = new Date();
@@ -30,8 +36,22 @@ export function SettlementsPage() {
   const [creating, setCreating] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
-  const [tab, setTab] = useState<'open' | 'paid'>('open');
+  const [tab, setTab] = useState<SettlementTab>('month');
   const [error, setError] = useState<string | null>(null);
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  });
+
+  useEffect(() => {
+    let active = true;
+    getDashboardProjection()
+      .then(({ data }) => {
+        if (active) setCurrentMonth({ year: data.defaultYear, month: data.defaultMonth });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!requestedId) return;
@@ -106,7 +126,7 @@ export function SettlementsPage() {
       });
       setSelected(detail);
       setShowCreate(false);
-      setTab('open');
+      setTab(detail.periodStart > lastDayOf(currentMonth.year, currentMonth.month) ? 'future' : 'month');
       await reload();
     } catch {
       setError('No he podido crear la liquidación.');
@@ -122,18 +142,22 @@ export function SettlementsPage() {
     await reload();
   };
 
-  const grouped = useMemo(
-    () => ({
-      open: [
-        ...list.filter((s) => s.status === 'Draft'),
-        ...list.filter((s) => s.status === 'Sent'),
-      ],
+  const grouped = useMemo(() => {
+    const monthEnd = lastDayOf(currentMonth.year, currentMonth.month);
+    const open = [
+      ...list.filter((s) => s.status === 'Draft'),
+      ...list.filter((s) => s.status === 'Sent'),
+    ];
+    return {
+      month: open.filter((s) => s.periodStart <= monthEnd),
+      future: open
+        .filter((s) => s.periodStart > monthEnd)
+        .sort((a, b) => a.periodStart.localeCompare(b.periodStart)),
       paid: list.filter((s) => s.status === 'Closed'),
-    }),
-    [list],
-  );
+    };
+  }, [list, currentMonth]);
 
-  const firstOpenId = grouped.open[0]?.id;
+  const firstOpenId = grouped.month[0]?.id ?? grouped.future[0]?.id;
   const hasSelection = selected !== null;
   useEffect(() => {
     if (loading || hasSelection || !firstOpenId) return;
@@ -151,7 +175,12 @@ export function SettlementsPage() {
     };
   }, [loading, hasSelection, firstOpenId]);
 
-  const visible = tab === 'open' ? grouped.open : grouped.paid;
+  const visible = grouped[tab];
+  const emptyText: Record<SettlementTab, string> = {
+    month: 'No tienes liquidaciones pendientes este mes.',
+    future: 'No tienes liquidaciones de meses futuros.',
+    paid: 'Todavía no hay liquidaciones pagadas.',
+  };
 
   if (loading) {
     return (
@@ -270,7 +299,8 @@ export function SettlementsPage() {
           <aside className="self-start rounded-xl border border-border bg-card lg:sticky lg:top-4">
             <div className="flex border-b border-border p-1">
               {([
-                ['open', `Pendientes (${grouped.open.length})`],
+                ['month', `Este mes (${grouped.month.length})`],
+                ['future', `Futuras (${grouped.future.length})`],
                 ['paid', `Pagadas (${grouped.paid.length})`],
               ] as const).map(([key, label]) => (
                 <button
@@ -287,7 +317,7 @@ export function SettlementsPage() {
             </div>
             {visible.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground">
-                {tab === 'open' ? 'No tienes liquidaciones pendientes.' : 'Todavía no hay liquidaciones pagadas.'}
+                {emptyText[tab]}
               </p>
             ) : (
               <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
