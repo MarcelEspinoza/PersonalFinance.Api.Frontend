@@ -7,6 +7,7 @@ import { DebtOverviewCard } from "../../components/Dashboard/DebtOverviewCard";
 import { MonthHero } from "../../components/Dashboard/MonthHero";
 import { NextMonthsPreview } from "../../components/Dashboard/NextMonthsPreview";
 import { ServiceSavingsCard } from "../../components/Dashboard/ServiceSavingsCard";
+import { UpcomingTripsCard } from "../../components/Dashboard/UpcomingTripsCard";
 import { capitalize } from "../../components/Dashboard/dashboardUtils";
 import { PeriodStatusBadge } from "../../components/Monthly/PeriodStatusBadge";
 import { PageHeader } from "../../components/PageHeader";
@@ -167,6 +168,7 @@ export function Dashboard() {
         />
 
         <DebtOverviewCard year={selectedYear} month={selectedMonth} />
+        <UpcomingTripsCard />
 
         <NextMonthsPreview
           months={projection.monthlyData}

@@ -19,6 +19,7 @@ import { HelpPage } from './pages/Help/HelpPage';
 import { PlanPage } from './pages/Plan/PlanPage';
 import { TourProvider } from './components/Tour/TourProvider';
 import { ZeusPage } from './pages/Zeus/ZeusPage';
+import { TripsPage } from './pages/Trips/TripsPage';
 
 function PrivateRoute({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -111,6 +112,14 @@ function AppRoutes() {
         element={
           <PrivateRoute>
             <Layout><ZeusPage /></Layout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/trips"
+        element={
+          <PrivateRoute>
+            <Layout><TripsPage /></Layout>
           </PrivateRoute>
         }
       />
