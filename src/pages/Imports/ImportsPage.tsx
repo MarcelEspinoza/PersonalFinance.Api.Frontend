@@ -1,4 +1,5 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
@@ -196,6 +197,7 @@ const reminderNoticeDays = (action: ImportChatProposedAction) => Math.max(0, Mat
 
 export function ImportsPage() {
   const importProgress = useImportProgress();
+  const navigate = useNavigate();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountId, setAccountId] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -593,7 +595,12 @@ export function ImportsPage() {
       setMessage(
         `Importación aplicada: ${result.applied} movimientos; ${result.matchedForecasts} previsiones actualizadas.${settlementText}`,
       );
-      if (result.payrollBoundaryIds?.length) setPayrollBoundaryId(result.payrollBoundaryIds[result.payrollBoundaryIds.length - 1]);
+      importProgress.clearImport();
+      if (!result.payrollBoundaryIds?.length) {
+        navigate("/dashboard");
+        return;
+      }
+      setPayrollBoundaryId(result.payrollBoundaryIds[result.payrollBoundaryIds.length - 1]);
       // Applied batches have no planned candidates (the endpoint rejects them).
       await reloadReview(review.id, false);
     } catch (err) {
@@ -1980,7 +1987,11 @@ export function ImportsPage() {
 
       <PayrollReviewDialog
         boundaryId={payrollBoundaryId}
-        onOpenChange={(open) => !open && setPayrollBoundaryId(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          setPayrollBoundaryId(null);
+          if (review?.status === "Applied") navigate("/dashboard");
+        }}
         onDone={() => setMessage("Listo: el mes de la nómina está al día.")}
       />
 
