@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "../../lib/utils";
@@ -9,8 +9,8 @@ import type {
   OutlookItem,
   Summary,
 } from "../../services/dashboardService";
-import { EntryDirection } from "../../types/ledger";
-import { money } from "../../utils/civilDate";
+import { EntryDirection, type CivilDate } from "../../types/ledger";
+import { money, shortDate } from "../../utils/civilDate";
 import { Card } from "../ui/card";
 import { joinWithAnd, ledgerLink, monthTotals, pendingFlows, type PendingFlows } from "./dashboardUtils";
 import { ExtraLineRow, OutlookItemRow, type ExtraLine } from "./OutlookItemRow";
@@ -456,17 +456,22 @@ function AccountTiles({
       name: account.name,
       today: todayById.get(account.accountId) ?? account.actualBalance,
       end: account.projectedEndBalance,
+      lowest: account.lowestBalance,
+      lowestDate: account.lowestBalanceDate,
     }))
     .filter((account) => Math.abs(account.today) >= 0.005 || Math.abs(account.end) >= 0.005);
   if (accounts.length === 0) return null;
-  const showToday = !isPast && !isFuture;
+  const isDefaultMonth = projection.defaultYear === outlook.year && projection.defaultMonth === outlook.month;
+  const showToday = !isPast && (!isFuture || isDefaultMonth);
   const withoutAccount = isPast ? null : withoutAccountText(outlook.unassigned);
+  const todayTotal = projection.accounts.reduce((total, account) => total + account.balance, 0);
 
   return (
     <div className="mt-5 border-t pt-4">
       <p className="text-xs font-medium text-muted-foreground">
         {showToday ? "Tus cuentas: hoy → a fin de mes" : isPast ? "Tus cuentas al cerrar el mes" : "Tus cuentas a fin de mes"}
       </p>
+      {showToday && <CashCheck start={todayTotal} outlook={outlook} />}
       <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {accounts.map((account) => (
           <li key={account.id} className="rounded-lg bg-muted/50 px-3 py-2">
@@ -484,10 +489,117 @@ function AccountTiles({
                 {money(account.end)}
               </span>
             </p>
+            {showToday && account.lowestDate && account.lowest < account.end - 0.005 && (
+              <p className={cn("mt-0.5 text-[11px]", account.lowest < -0.005 ? "text-negative" : "text-muted-foreground")}>
+                Lo más bajo: {money(account.lowest)} el {shortDate(account.lowestDate)}
+              </p>
+            )}
           </li>
         ))}
       </ul>
       {withoutAccount && <p className="mt-2 text-xs text-muted-foreground">{withoutAccount}</p>}
+    </div>
+  );
+}
+
+type CashDay = { date: CivilDate; change: number; balance: number; items: OutlookItem[] };
+
+/** Adds up all the accounts day by day with the payments and income still to come (without the variable reserve). */
+function cashPath(start: number, items: OutlookItem[]): CashDay[] {
+  const byDay = new Map<CivilDate, OutlookItem[]>();
+  items
+    .filter((item) => !item.isVariableReserve)
+    .forEach((item) => byDay.set(item.dueDate, [...(byDay.get(item.dueDate) ?? []), item]));
+  let balance = start;
+  return [...byDay.keys()].sort().map((date) => {
+    const dayItems = byDay.get(date) ?? [];
+    const change = dayItems.reduce(
+      (total, item) => total + (item.direction === EntryDirection.In ? item.amount : -item.amount),
+      0,
+    );
+    balance += change;
+    return { date, change, balance, items: dayItems };
+  });
+}
+
+function dayText(items: OutlookItem[]): string {
+  const sorted = [...items].sort((a, b) => b.amount - a.amount);
+  const first = sorted[0]?.description ?? "";
+  return sorted.length > 1 ? `${first} y ${sorted.length - 1} más` : first;
+}
+
+/** «¿Me alcanza?»: whether the money in all the accounts covers every planned payment, day by day. */
+function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook }) {
+  const [open, setOpen] = useState(false);
+  const days = cashPath(start, outlook.pendingItems);
+  if (days.length === 0) return null;
+  const lowest = days.reduce((low, day) => (day.balance < low.balance ? day : low), days[0]);
+  const firstShort = days.find((day) => day.balance < -0.005);
+  const recovery = firstShort ? days.find((day) => day.date > lowest.date && day.balance >= -0.005) : undefined;
+  const reserve = outlook.variableExpenseReserve;
+
+  return (
+    <div
+      className={cn(
+        "mt-2 rounded-lg border px-3 py-2.5 text-sm",
+        firstShort ? "border-negative/25 bg-negative-soft" : "border-positive/25 bg-positive-soft",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        {firstShort ? (
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-negative" />
+        ) : (
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" />
+        )}
+        <div className="min-w-0 flex-1">
+          {firstShort ? (
+            <p className="font-semibold text-negative">
+              El {shortDate(firstShort.date)} no te alcanza: te faltarían {money(-firstShort.balance)}.
+            </p>
+          ) : (
+            <p className="font-semibold text-positive">Te alcanza para todos los pagos previstos.</p>
+          )}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Hoy tienes {money(start)} entre todas tus cuentas. Lo más justo: {money(lowest.balance)} el{" "}
+            {shortDate(lowest.date)}.
+            {recovery && ` Se arregla el ${shortDate(recovery.date)} (${dayText(recovery.items)}).`}
+            {reserve > 0.005 && ` Sin contar el día a día (súper, ocio…): hasta ${money(reserve)} este mes.`}
+          </p>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            {open ? "Ocultar el día a día" : "Ver día a día"}
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <ul className="mt-2 divide-y rounded-md border bg-card text-xs">
+          {days.map((day) => (
+            <li key={day.date} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 px-2.5 py-1.5">
+              <span className="font-medium">{shortDate(day.date)}</span>
+              <span className="truncate text-muted-foreground" title={day.items.map((item) => item.description).join(", ")}>
+                {dayText(day.items)}
+              </span>
+              <span className={cn("tabular-nums", day.change > 0.005 ? "text-positive" : "text-muted-foreground")}>
+                {day.change > 0.005 ? "+" : ""}
+                {money(day.change)}
+              </span>
+              <span
+                className={cn(
+                  "w-20 text-right font-semibold tabular-nums",
+                  day.balance < -0.005 ? "text-negative" : "text-foreground",
+                )}
+              >
+                {money(day.balance)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
