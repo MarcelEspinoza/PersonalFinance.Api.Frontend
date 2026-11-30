@@ -47,19 +47,20 @@ export function GoogleCalendarAccountButton() {
   );
 }
 
-function GoogleCalendarColorsForm({ zeusColorId, pasanacoColorId, tripColorId }: { zeusColorId: number; pasanacoColorId: number; tripColorId?: number }) {
+function GoogleCalendarColorsForm({ zeusColorId, pasanacoColorId, tripColorId, debtColorId }: { zeusColorId: number; pasanacoColorId: number; tripColorId?: number; debtColorId?: number }) {
   const { action, saveColors } = useGoogleCalendar();
   const [zeus, setZeus] = useState(zeusColorId);
   const [pasanaco, setPasanaco] = useState(pasanacoColorId);
   const [trip, setTrip] = useState(tripColorId);
+  const [debt, setDebt] = useState(debtColorId);
   const id = useId();
-  const changed = zeus !== zeusColorId || pasanaco !== pasanacoColorId || trip !== tripColorId;
+  const changed = zeus !== zeusColorId || pasanaco !== pasanacoColorId || trip !== tripColorId || debt !== debtColorId;
   const selectClass = "rounded-md border bg-background px-3 py-2 text-sm";
 
   return (
     <form className="space-y-2 border-t pt-3" onSubmit={event => {
       event.preventDefault();
-      void saveColors(zeus, pasanaco, trip);
+      void saveColors(zeus, pasanaco, trip, debt);
     }}>
       <p className="text-sm font-medium">Colores en Google Calendar</p>
       <div className="flex flex-wrap items-end gap-3">
@@ -79,6 +80,14 @@ function GoogleCalendarColorsForm({ zeusColorId, pasanacoColorId, tripColorId }:
           <div className="flex flex-col gap-1">
             <label htmlFor={`${id}-trip`} className="text-xs text-muted-foreground">Viajes</label>
             <select id={`${id}-trip`} value={trip} onChange={event => setTrip(Number(event.target.value))} disabled={!!action} className={selectClass}>
+              {eventColors.map(color => <option key={color.id} value={color.id}>{color.name}</option>)}
+            </select>
+          </div>
+        )}
+        {debt !== undefined && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-debt`} className="text-xs text-muted-foreground">Deudas y cobros</label>
+            <select id={`${id}-debt`} value={debt} onChange={event => setDebt(Number(event.target.value))} disabled={!!action} className={selectClass}>
               {eventColors.map(color => <option key={color.id} value={color.id}>{color.name}</option>)}
             </select>
           </div>
@@ -131,7 +140,7 @@ export function GoogleCalendarSettingsPanel() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Horas y noches de Zeus, cuidados de Alessia, entregas de pasanaco del día 5 y tus viajes en tu calendario principal.
+          Horas y noches de Zeus, cuidados de Alessia, entregas de pasanaco del día 5, tus viajes y los próximos pagos y cobros de tus deudas en tu calendario principal.
           Tus recordatorios van a la lista PersonalFinance de Tasks.
           Crear, editar, completar o borrar en la app actualiza su registro en Google. Sin IA.
         </p>
@@ -156,10 +165,11 @@ export function GoogleCalendarSettingsPanel() {
       </p>}
       {state && state.zeusColorId !== undefined && state.pasanacoColorId !== undefined && (
         <GoogleCalendarColorsForm
-          key={`${state.zeusColorId}:${state.pasanacoColorId}:${state.tripColorId ?? ""}`}
+          key={`${state.zeusColorId}:${state.pasanacoColorId}:${state.tripColorId ?? ""}:${state.debtColorId ?? ""}`}
           zeusColorId={state.zeusColorId}
           pasanacoColorId={state.pasanacoColorId}
           tripColorId={state.tripColorId}
+          debtColorId={state.debtColorId}
         />
       )}
     </div>

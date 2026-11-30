@@ -12,7 +12,7 @@ export interface GoogleCalendarContextValue {
   connect: (returnPath: GoogleCalendarReturnPath) => Promise<void>;
   disconnect: () => Promise<void>;
   retry: () => Promise<void>;
-  saveColors: (zeusColorId: number, pasanacoColorId: number, tripColorId?: number) => Promise<void>;
+  saveColors: (zeusColorId: number, pasanacoColorId: number, tripColorId?: number, debtColorId?: number) => Promise<void>;
 }
 
 export const GoogleCalendarContext = createContext<GoogleCalendarContextValue | null>(null);

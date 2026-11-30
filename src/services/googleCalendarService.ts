@@ -11,6 +11,7 @@ export interface GoogleCalendarState {
   zeusColorId: number;
   pasanacoColorId: number;
   tripColorId?: number;
+  debtColorId?: number;
 }
 
 export type GoogleCalendarReturnPath = "/zeus" | "/pasanaco" | "/reminders" | "/settings";
@@ -24,6 +25,6 @@ export const GoogleCalendarService = {
     (await apiClient.post<{ authorizationUrl: string }>(`${endpoint}/connect`, { returnPath })).data,
   retry: async () => (await apiClient.post<GoogleCalendarState>(`${endpoint}/retry`)).data,
   disconnect: async () => (await apiClient.delete<GoogleCalendarState>(endpoint)).data,
-  updateColors: async (zeusColorId: number, pasanacoColorId: number, tripColorId?: number) =>
-    (await apiClient.put<GoogleCalendarState>(`${endpoint}/colors`, { zeusColorId, pasanacoColorId, tripColorId })).data,
+  updateColors: async (zeusColorId: number, pasanacoColorId: number, tripColorId?: number, debtColorId?: number) =>
+    (await apiClient.put<GoogleCalendarState>(`${endpoint}/colors`, { zeusColorId, pasanacoColorId, tripColorId, debtColorId })).data,
 };

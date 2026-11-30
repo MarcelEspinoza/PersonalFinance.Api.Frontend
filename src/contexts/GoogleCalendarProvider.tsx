@@ -105,8 +105,8 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
     setNotice("Sincronización solicitada. Los cambios se enviarán en unos segundos.");
   }, "No se pudo solicitar la sincronización.");
 
-  const saveColors = (zeusColorId: number, pasanacoColorId: number, tripColorId?: number) => perform("colors", async () => {
-    const data = await GoogleCalendarService.updateColors(zeusColorId, pasanacoColorId, tripColorId);
+  const saveColors = (zeusColorId: number, pasanacoColorId: number, tripColorId?: number, debtColorId?: number) => perform("colors", async () => {
+    const data = await GoogleCalendarService.updateColors(zeusColorId, pasanacoColorId, tripColorId, debtColorId);
     setState(data);
     setNotice(data.connected
       ? "Colores guardados. Se actualizarán también los eventos existentes."

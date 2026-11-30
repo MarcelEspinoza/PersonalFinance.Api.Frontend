@@ -30,6 +30,8 @@ export interface LoanOverviewItem {
   completionDate?: string | null;
   counterpartyName?: string | null;
   accountName?: string | null;
+  totalAmount?: number;
+  paidAmount?: number;
 }
 
 export interface LoanOverview {
