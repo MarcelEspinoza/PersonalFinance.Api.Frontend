@@ -10,7 +10,7 @@ import type {
   Summary,
 } from "../../services/dashboardService";
 import { EntryDirection, type CivilDate } from "../../types/ledger";
-import { money, shortDate } from "../../utils/civilDate";
+import { civilDate, daysInMonth, money, shortDate, today } from "../../utils/civilDate";
 import { Card } from "../ui/card";
 import { joinWithAnd, ledgerLink, monthTotals, pendingFlows, type PendingFlows } from "./dashboardUtils";
 import { ExtraLineRow, OutlookItemRow, type ExtraLine } from "./OutlookItemRow";
@@ -456,8 +456,6 @@ function AccountTiles({
       name: account.name,
       today: todayById.get(account.accountId) ?? account.actualBalance,
       end: account.projectedEndBalance,
-      lowest: account.lowestBalance,
-      lowestDate: account.lowestBalanceDate,
     }))
     .filter((account) => Math.abs(account.today) >= 0.005 || Math.abs(account.end) >= 0.005);
   if (accounts.length === 0) return null;
@@ -489,11 +487,6 @@ function AccountTiles({
                 {money(account.end)}
               </span>
             </p>
-            {showToday && account.lowestDate && account.lowest < account.end - 0.005 && (
-              <p className={cn("mt-0.5 text-[11px]", account.lowest < -0.005 ? "text-negative" : "text-muted-foreground")}>
-                Lo más bajo: {money(account.lowest)} el {shortDate(account.lowestDate)}
-              </p>
-            )}
           </li>
         ))}
       </ul>
@@ -536,45 +529,55 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
   const lowest = days.reduce((low, day) => (day.balance < low.balance ? day : low), days[0]);
   const firstShort = days.find((day) => day.balance < -0.005);
   const recovery = firstShort ? days.find((day) => day.date > lowest.date && day.balance >= -0.005) : undefined;
-  const reserve = outlook.variableExpenseReserve;
+  const from = today();
+  const monthEnd = civilDate(outlook.year, outlook.month, daysInMonth(outlook.year, outlook.month));
+  const stats: { label: string; value: string; negative?: boolean }[] = [
+    { label: "Hoy", value: money(start) },
+    { label: "Mínimo", value: `${money(lowest.balance)} · ${shortDate(lowest.date)}`, negative: lowest.balance < -0.005 },
+    firstShort
+      ? { label: "Descubierto", value: recovery ? `${shortDate(firstShort.date)} → ${shortDate(recovery.date)}` : `desde ${shortDate(firstShort.date)}` }
+      : { label: "Fin de mes", value: money(days[days.length - 1].balance) },
+  ];
 
   return (
-    <div
-      className={cn(
-        "mt-2 rounded-lg border px-3 py-2.5 text-sm",
-        firstShort ? "border-negative/25 bg-negative-soft" : "border-positive/25 bg-positive-soft",
-      )}
-    >
-      <div className="flex items-start gap-2">
-        {firstShort ? (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-negative" />
-        ) : (
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" />
-        )}
-        <div className="min-w-0 flex-1">
-          {firstShort ? (
-            <p className="font-semibold text-negative">
-              El {shortDate(firstShort.date)} no te alcanza: te faltarían {money(-firstShort.balance)}.
-            </p>
-          ) : (
-            <p className="font-semibold text-positive">Te alcanza para todos los pagos previstos.</p>
-          )}
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Hoy tienes {money(start)} entre todas tus cuentas. Lo más justo: {money(lowest.balance)} el{" "}
-            {shortDate(lowest.date)}.
-            {recovery && ` Se arregla el ${shortDate(recovery.date)} (${dayText(recovery.items)}).`}
-            {reserve > 0.005 && ` Sin contar el día a día (súper, ocio…): hasta ${money(reserve)} este mes.`}
-          </p>
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-expanded={open}
-            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+    <div className="mt-2 rounded-lg border bg-muted/30 px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted-foreground">Saldo total, día a día</p>
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+              firstShort ? "bg-negative-soft text-negative" : "bg-positive-soft text-positive",
+            )}
           >
-            {open ? "Ocultar el día a día" : "Ver día a día"}
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
-          </button>
+            {firstShort ? <AlertTriangle className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+            {firstShort ? `Faltan ${money(-lowest.balance)}` : "Cubierto"}
+          </span>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          {open ? "Ocultar" : "Ver día a día"}
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+        </button>
         </div>
+      </div>
+      <dl className="mt-2 grid grid-cols-3 gap-2">
+        {stats.map((stat) => (
+          <div key={stat.label} className="min-w-0">
+            <dt className="text-[11px] text-muted-foreground">{stat.label}</dt>
+            <dd className={cn("truncate text-sm font-semibold tabular-nums", stat.negative && "text-negative")}>
+              {stat.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <CashSparkline start={start} days={days} from={from} to={monthEnd} />
+      <div className="flex justify-between text-[10px] text-muted-foreground">
+        <span>Hoy</span>
+        <span>{shortDate(monthEnd)}</span>
       </div>
       {open && (
         <ul className="mt-2 divide-y rounded-md border bg-card text-xs">
@@ -601,6 +604,56 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
         </ul>
       )}
     </div>
+  );
+}
+
+const SPARK_WIDTH = 300;
+const SPARK_HEIGHT = 44;
+
+/** Small line of all the money together, day by day: the part under 0 € is drawn in red. */
+function CashSparkline({ start, days, from, to }: { start: number; days: CashDay[]; from: CivilDate; to: CivilDate }) {
+  const clipId = useId();
+  const points = [{ balance: start, date: from }, ...days, { balance: days[days.length - 1].balance, date: to }];
+  const values = points.map((point) => point.balance);
+  const top = Math.max(0, ...values);
+  const bottom = Math.min(0, ...values);
+  const range = top - bottom || 1;
+  const y = (value: number) => 2 + ((top - value) / range) * (SPARK_HEIGHT - 4);
+  const dayNumber = (date: CivilDate) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+  const span = Math.max(dayNumber(to) - dayNumber(from), 1);
+  const x = (date: CivilDate) => Math.min(Math.max((dayNumber(date) - dayNumber(from)) / span, 0), 1) * SPARK_WIDTH;
+  const zeroY = y(0);
+  const path = points
+    .map((point, index) =>
+      index === 0 ? `M0 ${y(point.balance)}` : `H${x(point.date)} V${y(point.balance)}`,
+    )
+    .join(" ");
+
+  return (
+    <svg
+      viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
+      preserveAspectRatio="none"
+      className="mt-2 h-11 w-full"
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={`${clipId}-up`}>
+          <rect x="0" y="0" width={SPARK_WIDTH} height={zeroY} />
+        </clipPath>
+        <clipPath id={`${clipId}-down`}>
+          <rect x="0" y={zeroY} width={SPARK_WIDTH} height={SPARK_HEIGHT - zeroY} />
+        </clipPath>
+      </defs>
+      <path
+        d={`${path} V${zeroY} H0 Z`}
+        clipPath={`url(#${clipId}-down)`}
+        fill="hsl(var(--negative))"
+        fillOpacity={0.2}
+      />
+      <line x1="0" x2={SPARK_WIDTH} y1={zeroY} y2={zeroY} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+      <path d={path} clipPath={`url(#${clipId}-up)`} fill="none" stroke="hsl(var(--positive))" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      <path d={path} clipPath={`url(#${clipId}-down)`} fill="none" stroke="hsl(var(--negative))" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
