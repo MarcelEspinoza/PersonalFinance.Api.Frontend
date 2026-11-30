@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { Link, useSearchParams } from "react-router-dom";
 import { MonthAdvicePanel } from "../../components/Dashboard/MonthAdvicePanel";
 import { DebtOverviewCard } from "../../components/Dashboard/DebtOverviewCard";
+import { MonthBudgetsCard } from "../../components/Dashboard/MonthBudgetsCard";
 import { MonthHero } from "../../components/Dashboard/MonthHero";
 import { NextMonthsPreview } from "../../components/Dashboard/NextMonthsPreview";
 import { ServiceSavingsCard } from "../../components/Dashboard/ServiceSavingsCard";
@@ -166,6 +167,8 @@ export function Dashboard() {
           includeVariableReserve={includeVariableReserve}
           onChangeReserve={changeReserve}
         />
+
+        <MonthBudgetsCard year={selectedYear} month={selectedMonth} />
 
         <DebtOverviewCard year={selectedYear} month={selectedMonth} />
         <UpcomingTripsCard />
