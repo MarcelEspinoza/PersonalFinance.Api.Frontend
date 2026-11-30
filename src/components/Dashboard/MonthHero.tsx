@@ -10,7 +10,7 @@ import type {
   Summary,
 } from "../../services/dashboardService";
 import { EntryDirection, type CivilDate } from "../../types/ledger";
-import { civilDate, daysInMonth, money, shortDate, today } from "../../utils/civilDate";
+import { money, shortDate } from "../../utils/civilDate";
 import { Card } from "../ui/card";
 import { joinWithAnd, ledgerLink, monthTotals, pendingFlows, type PendingFlows } from "./dashboardUtils";
 import { ExtraLineRow, OutlookItemRow, type ExtraLine } from "./OutlookItemRow";
@@ -529,8 +529,6 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
   const lowest = days.reduce((low, day) => (day.balance < low.balance ? day : low), days[0]);
   const firstShort = days.find((day) => day.balance < -0.005);
   const recovery = firstShort ? days.find((day) => day.date > lowest.date && day.balance >= -0.005) : undefined;
-  const from = today();
-  const monthEnd = civilDate(outlook.year, outlook.month, daysInMonth(outlook.year, outlook.month));
   const stats: { label: string; value: string; negative?: boolean }[] = [
     { label: "Hoy", value: money(start) },
     { label: "Mínimo", value: `${money(lowest.balance)} · ${shortDate(lowest.date)}`, negative: lowest.balance < -0.005 },
@@ -564,21 +562,16 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
         </button>
         </div>
       </div>
-      <dl className="mt-2 grid grid-cols-3 gap-2">
+      <dl className="mt-3 grid grid-cols-3 gap-2">
         {stats.map((stat) => (
-          <div key={stat.label} className="min-w-0">
+          <div key={stat.label} className="min-w-0 rounded-md bg-card px-3 py-2">
             <dt className="text-[11px] text-muted-foreground">{stat.label}</dt>
-            <dd className={cn("truncate text-sm font-semibold tabular-nums", stat.negative && "text-negative")}>
+            <dd className={cn("truncate text-lg font-semibold tabular-nums", stat.negative && "text-negative")}>
               {stat.value}
             </dd>
           </div>
         ))}
       </dl>
-      <CashSparkline start={start} days={days} from={from} to={monthEnd} />
-      <div className="flex justify-between text-[10px] text-muted-foreground">
-        <span>Hoy</span>
-        <span>{shortDate(monthEnd)}</span>
-      </div>
       {open && (
         <ul className="mt-2 divide-y rounded-md border bg-card text-xs">
           {days.map((day) => (
@@ -604,56 +597,6 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
         </ul>
       )}
     </div>
-  );
-}
-
-const SPARK_WIDTH = 300;
-const SPARK_HEIGHT = 44;
-
-/** Small line of all the money together, day by day: the part under 0 € is drawn in red. */
-function CashSparkline({ start, days, from, to }: { start: number; days: CashDay[]; from: CivilDate; to: CivilDate }) {
-  const clipId = useId();
-  const points = [{ balance: start, date: from }, ...days, { balance: days[days.length - 1].balance, date: to }];
-  const values = points.map((point) => point.balance);
-  const top = Math.max(0, ...values);
-  const bottom = Math.min(0, ...values);
-  const range = top - bottom || 1;
-  const y = (value: number) => 2 + ((top - value) / range) * (SPARK_HEIGHT - 4);
-  const dayNumber = (date: CivilDate) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
-  const span = Math.max(dayNumber(to) - dayNumber(from), 1);
-  const x = (date: CivilDate) => Math.min(Math.max((dayNumber(date) - dayNumber(from)) / span, 0), 1) * SPARK_WIDTH;
-  const zeroY = y(0);
-  const path = points
-    .map((point, index) =>
-      index === 0 ? `M0 ${y(point.balance)}` : `H${x(point.date)} V${y(point.balance)}`,
-    )
-    .join(" ");
-
-  return (
-    <svg
-      viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
-      preserveAspectRatio="none"
-      className="mt-2 h-11 w-full"
-      aria-hidden="true"
-    >
-      <defs>
-        <clipPath id={`${clipId}-up`}>
-          <rect x="0" y="0" width={SPARK_WIDTH} height={zeroY} />
-        </clipPath>
-        <clipPath id={`${clipId}-down`}>
-          <rect x="0" y={zeroY} width={SPARK_WIDTH} height={SPARK_HEIGHT - zeroY} />
-        </clipPath>
-      </defs>
-      <path
-        d={`${path} V${zeroY} H0 Z`}
-        clipPath={`url(#${clipId}-down)`}
-        fill="hsl(var(--negative))"
-        fillOpacity={0.2}
-      />
-      <line x1="0" x2={SPARK_WIDTH} y1={zeroY} y2={zeroY} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-      <path d={path} clipPath={`url(#${clipId}-up)`} fill="none" stroke="hsl(var(--positive))" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      <path d={path} clipPath={`url(#${clipId}-down)`} fill="none" stroke="hsl(var(--negative))" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }
 
