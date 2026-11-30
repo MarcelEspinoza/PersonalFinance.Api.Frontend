@@ -170,9 +170,6 @@ export function Dashboard() {
 
         <MonthBudgetsCard year={selectedYear} month={selectedMonth} />
 
-        <DebtOverviewCard year={selectedYear} month={selectedMonth} />
-        <UpcomingTripsCard />
-
         <NextMonthsPreview
           months={projection.monthlyData}
           startFree={isPast ? closingBalance : outlook.freeMoney}
@@ -182,6 +179,9 @@ export function Dashboard() {
           pastTotals={isPast ? { income: summary.currentMonthIncome, expense: summary.currentMonthExpense } : null}
           onSelectMonth={goTo}
         />
+
+        <DebtOverviewCard year={selectedYear} month={selectedMonth} />
+        <UpcomingTripsCard />
 
         <section aria-label="Más cosas" className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">

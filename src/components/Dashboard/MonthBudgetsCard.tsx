@@ -1,6 +1,5 @@
-import { ChevronRight, Loader2, Wallet } from "lucide-react";
+import { Loader2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { cn } from "../../lib/utils";
 import { LedgerService, ledgerErrorMessage } from "../../services/ledgerService";
@@ -83,85 +82,55 @@ export function MonthBudgetsCard({ year, month }: { year: number; month: number 
   }, [year, month, userId, reload]);
 
   const budgets = summary ? buildBudgets(summary) : null;
-  const totalRemaining = budgets?.limited.reduce((total, line) => total + line.remaining, 0) ?? 0;
+
+  if (error) {
+    return (
+      <section role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm text-negative" aria-label="Te queda este mes">
+        <span>{error}</span>
+        <Button size="sm" variant="outline" onClick={() => setReload(value => value + 1)}>Reintentar</Button>
+      </section>
+    );
+  }
+  if (!budgets) {
+    return (
+      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando lo que te queda…</p>
+    );
+  }
+  if (budgets.limited.length === 0) return null;
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-5" aria-label="¿Cuánto me queda?">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-semibold"><Wallet className="h-4 w-4" /> ¿Cuánto me queda?</h2>
-        <Button asChild size="sm" variant="ghost"><Link to="/monthly">Ver el mes <ChevronRight className="h-4 w-4" /></Link></Button>
-      </div>
-      {error ? (
-        <div role="alert" className="space-y-2 text-sm text-negative">
-          <p>{error}</p>
-          <Button size="sm" variant="outline" onClick={() => setReload(value => value + 1)}>Reintentar presupuestos</Button>
-        </div>
-      ) : !budgets ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando presupuestos del mes…</p>
-      ) : budgets.limited.length === 0 && budgets.unlimited.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No tienes gastos variables con límite este mes. Puedes ponerles un presupuesto desde el plan de gastos.</p>
-      ) : (
-        <>
-          {budgets.limited.length > 0 && (
-            <ul className="space-y-3">
-              {budgets.limited.map(line => <BudgetRow key={line.conceptId} line={line} />)}
-            </ul>
-          )}
-          {budgets.limited.length > 0 && (
-            <div className="flex items-center justify-between border-t pt-3 text-sm">
-              <span className="font-medium">Te queda en total</span>
-              <span className="text-lg font-semibold tabular-nums text-positive">{money(totalRemaining)}</span>
-            </div>
-          )}
-          {budgets.unlimited.length > 0 && (
-            <div className="space-y-1.5 border-t pt-3">
-              <p className="text-xs font-medium text-muted-foreground">Otros gastos variables sin límite</p>
-              <ul className="space-y-1 text-sm">
-                {budgets.unlimited.map(line => (
-                  <li key={line.conceptId} className="flex items-center justify-between gap-3">
-                    <span className="truncate">{line.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">gastado {money(line.spent)} (sin límite)</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
-      )}
+    <section className="space-y-2" aria-label="Te queda este mes">
+      <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Wallet className="h-4 w-4" /> Te queda este mes</h2>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {budgets.limited.map(line => <BudgetTile key={line.conceptId} line={line} />)}
+      </ul>
     </section>
   );
 }
 
-function BudgetRow({ line }: { line: BudgetLine }) {
+function shortName(name: string) {
+  return name.split(" y ")[0];
+}
+
+function BudgetTile({ line }: { line: BudgetLine }) {
   const ratio = line.limit > 0 ? line.spent / line.limit : 0;
   const over = line.spent > line.limit;
   const tone = over ? "negative" : ratio > warningRatio ? "warning" : "positive";
   return (
-    <li className="space-y-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
-        <span className="min-w-0 truncate font-medium" title={line.name}>{line.name}</span>
-        {over ? (
-          <span className="shrink-0 font-semibold tabular-nums text-negative">Te pasaste {money(line.spent - line.limit)}</span>
-        ) : (
-          <span className={cn("shrink-0 font-semibold tabular-nums", tone === "warning" ? "text-warning" : "text-positive")}>
-            Quedan {money(line.remaining)}
-          </span>
-        )}
-      </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-label={`${line.name}: ${Math.round(ratio * 100)} % del límite usado`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.min(100, Math.round(ratio * 100))}
-      >
+    <li
+      className="space-y-1 rounded-lg border bg-card p-3"
+      title={`${line.name}: gastado ${money(line.spent)} de ${money(line.limit)}`}
+    >
+      <p className="truncate text-xs text-muted-foreground">{shortName(line.name)}</p>
+      <p className={cn("text-lg font-semibold tabular-nums", tone === "negative" ? "text-negative" : tone === "warning" ? "text-warning" : "text-positive")}>
+        {over ? `-${money(line.spent - line.limit)}` : money(line.remaining)}
+      </p>
+      <div className="h-1 overflow-hidden rounded-full bg-muted">
         <div
           className={cn("h-full rounded-full", tone === "negative" ? "bg-negative" : tone === "warning" ? "bg-warning" : "bg-positive")}
           style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }}
         />
       </div>
-      <p className="text-xs text-muted-foreground tabular-nums">Gastado {money(line.spent)} de {money(line.limit)}</p>
     </li>
   );
 }
