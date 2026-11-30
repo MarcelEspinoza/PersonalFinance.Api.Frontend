@@ -43,12 +43,10 @@ function combineOcioAndRestaurants(lines: BudgetLine[]): BudgetLine[] {
   return rest;
 }
 
-function conceptSpent(concept: MonthlyConcept) {
+function conceptPaid(concept: MonthlyConcept) {
   return concept.entries
-    .filter(entry => entry.direction === EntryDirection.Out && entry.status !== EntryStatus.Skipped)
-    .reduce((total, entry) => total + (entry.status === EntryStatus.Paid
-      ? entry.actualAmount ?? entry.forecastAmount
-      : entry.forecastAmount), 0);
+    .filter(entry => entry.direction === EntryDirection.Out && entry.status === EntryStatus.Paid)
+    .reduce((total, entry) => total + (entry.actualAmount ?? entry.forecastAmount), 0);
 }
 
 function buildBudgets(summary: MonthlySummary) {
@@ -63,7 +61,7 @@ function buildBudgets(summary: MonthlySummary) {
     seen.add(concept.conceptId);
     const reserve = reserves.get(concept.conceptId);
     const limit = reserve?.limit ?? concept.budgetLimit ?? null;
-    const spent = reserve ? reserve.used : conceptSpent(concept);
+    const spent = conceptPaid(concept);
     if (limit != null && limit > 0) {
       limited.push({ conceptId: concept.conceptId, name: concept.name, limit, spent, remaining: Math.max(0, limit - spent) });
     } else if (spent > 0) {
