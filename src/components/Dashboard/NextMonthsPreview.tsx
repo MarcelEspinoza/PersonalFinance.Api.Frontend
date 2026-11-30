@@ -150,11 +150,12 @@ export function NextMonthsPreview({ months, startFree, includeVariableReserve, o
                 )}
                 {showFree && (
                   <SummaryRow
-                    label="Ahorro"
-                    hint="lo que puedes apartar ese mes"
+                    label="Puedes ahorrar"
+                    hint="lo que te sobra ese mes"
                     columns={columns}
                     value={(column) => column.savings}
                     note={(column) => column.savingsNote}
+                    signed
                     total="bottom"
                   />
                 )}
@@ -222,22 +223,12 @@ function buildColumns(
   return withSavings(columns);
 }
 
-/**
- * What each month adds to the money no later month needs. That money is the lowest «free» from the month to the
- * last one, so the amounts can be added up month after month.
- */
 function withSavings(columns: Column[]): Column[] {
-  const kept: number[] = [];
-  let lowest: Column | undefined;
-  for (let index = columns.length - 1; index >= 0; index--) {
-    const column = columns[index];
-    if (!lowest || column.free <= lowest.free + 0.005) lowest = column;
-    kept[index] = lowest.free;
-    column.savingsNote =
-      lowest === column ? undefined : `${euros(column.free - lowest.free)} los necesitas en ${monthName(lowest.month)}.`;
-  }
   columns.forEach((column, index) => {
-    column.savings = index === 0 ? kept[0] : kept[index] - kept[index - 1];
+    column.savings = index === 0 ? column.free : column.result + column.passingAdjustment;
+    column.savingsNote = column.savings < -0.005
+      ? `Este mes te faltan ${euros(-column.savings)}. Tú decides si los sacas de tu ahorro.`
+      : undefined;
   });
   return columns;
 }
