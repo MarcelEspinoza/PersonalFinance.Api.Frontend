@@ -516,9 +516,10 @@ function cashPath(start: number, items: OutlookItem[]): CashDay[] {
 }
 
 function dayText(items: OutlookItem[]): string {
-  const sorted = [...items].sort((a, b) => b.amount - a.amount);
-  const first = sorted[0]?.description ?? "";
-  return sorted.length > 1 ? `${first} y ${sorted.length - 1} más` : first;
+  return [...items]
+    .sort((a, b) => b.amount - a.amount)
+    .map((item) => item.description)
+    .join(", ");
 }
 
 /** «¿Me alcanza?»: whether the money in all the accounts covers every planned payment, day by day. */
@@ -531,7 +532,11 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
   const recovery = firstShort ? days.find((day) => day.date > lowest.date && day.balance >= -0.005) : undefined;
   const stats: { label: string; value: string; negative?: boolean }[] = [
     { label: "Hoy", value: money(start) },
-    { label: "Mínimo", value: `${money(lowest.balance)} · ${shortDate(lowest.date)}`, negative: lowest.balance < -0.005 },
+    {
+      label: `Día más justo · ${shortDate(lowest.date)}`,
+      value: lowest.balance < -0.005 ? `Faltan ${money(-lowest.balance)}` : `Quedan ${money(lowest.balance)}`,
+      negative: lowest.balance < -0.005,
+    },
     firstShort
       ? { label: "Descubierto", value: recovery ? `${shortDate(firstShort.date)} → ${shortDate(recovery.date)}` : `desde ${shortDate(firstShort.date)}` }
       : { label: "Fin de mes", value: money(days[days.length - 1].balance) },
@@ -577,7 +582,7 @@ function CashCheck({ start, outlook }: { start: number; outlook: MonthOutlook })
           {days.map((day) => (
             <li key={day.date} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 px-2.5 py-1.5">
               <span className="font-medium">{shortDate(day.date)}</span>
-              <span className="truncate text-muted-foreground" title={day.items.map((item) => item.description).join(", ")}>
+              <span className="text-muted-foreground">
                 {dayText(day.items)}
               </span>
               <span className={cn("tabular-nums", day.change > 0.005 ? "text-positive" : "text-muted-foreground")}>
