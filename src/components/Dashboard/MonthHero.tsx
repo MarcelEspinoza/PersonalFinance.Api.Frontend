@@ -14,6 +14,7 @@ import { money, shortDate } from "../../utils/civilDate";
 import { Card } from "../ui/card";
 import { joinWithAnd, ledgerLink, monthTotals, pendingFlows, type PendingFlows } from "./dashboardUtils";
 import { ExtraLineRow, OutlookItemRow, type ExtraLine } from "./OutlookItemRow";
+import { SavingsTile } from "./SavingsTile";
 
 /** What makes up a line of the sum, shown when the line is opened. */
 type Detail = { items: OutlookItem[]; extras: ExtraLine[] };
@@ -489,6 +490,7 @@ function AccountTiles({
             </p>
           </li>
         ))}
+        <SavingsTile />
       </ul>
       {withoutAccount && <p className="mt-2 text-xs text-muted-foreground">{withoutAccount}</p>}
     </div>
