@@ -23,6 +23,25 @@ interface UnlimitedLine {
 
 const warningRatio = 0.8;
 const everydayPrefixes = ["Supermercado", "Ocio", "Restaurantes", "Mascotas"];
+const combinedPrefixes = ["Ocio", "Restaurantes"];
+
+function combineOcioAndRestaurants(lines: BudgetLine[]): BudgetLine[] {
+  const parts = lines.filter(line => combinedPrefixes.some(prefix => line.name.startsWith(prefix)));
+  if (parts.length < 2) return lines;
+  const limit = parts.reduce((sum, line) => sum + line.limit, 0);
+  const spent = parts.reduce((sum, line) => sum + line.spent, 0);
+  const combined: BudgetLine = {
+    conceptId: parts.map(line => line.conceptId).join("+"),
+    name: "Ocio + restaurantes",
+    limit,
+    spent,
+    remaining: Math.max(0, limit - spent),
+  };
+  const firstIndex = lines.indexOf(parts[0]);
+  const rest = lines.filter(line => !parts.includes(line));
+  rest.splice(Math.min(firstIndex, rest.length), 0, combined);
+  return rest;
+}
 
 function conceptSpent(concept: MonthlyConcept) {
   return concept.entries
@@ -98,7 +117,7 @@ export function MonthBudgetsCard({ year, month }: { year: number; month: number 
     );
   }
   if (budgets.limited.length === 0) return null;
-  const everyday = budgets.limited.filter(line => everydayPrefixes.some(prefix => line.name.startsWith(prefix)));
+  const everyday = combineOcioAndRestaurants(budgets.limited.filter(line => everydayPrefixes.some(prefix => line.name.startsWith(prefix))));
   if (everyday.length === 0) return null;
 
   return (
