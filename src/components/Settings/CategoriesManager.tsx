@@ -89,7 +89,7 @@ export default function CategoriesManager() {
       await CategoriesService.delete(id);
       await load();
     } catch (e) {
-      console.error("Error borrando categorÃ­a", e);
+      console.error("Error borrando categoría", e);
       alert("No se pudo eliminar la categoría");
     }
   };
@@ -100,7 +100,7 @@ export default function CategoriesManager() {
         <p className="max-w-2xl text-sm text-muted-foreground">
           Gestiona las categorías que usas en la aplicación.
         </p>
-        <Button onClick={startCreate}>Nueva categorÃ­a</Button>
+        <Button onClick={startCreate}>Nueva categoría</Button>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
