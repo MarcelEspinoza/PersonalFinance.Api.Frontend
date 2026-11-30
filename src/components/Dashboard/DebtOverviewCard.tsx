@@ -88,7 +88,7 @@ export function DebtOverviewCard({ year, month }: { year: number; month: number 
   const hiddenCount = allItems.filter(item => !item.nextDate || item.nextDate > horizon).length;
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-5" aria-label="Deudas y cobros">
+    <section className="h-full space-y-4 rounded-xl border bg-card p-5" aria-label="Deudas y cobros">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4" /> Deudas y cobros</h2>
         <Button asChild size="sm" variant="ghost"><Link to="/loans">Ver detalle <ChevronRight className="h-4 w-4" /></Link></Button>
@@ -154,8 +154,8 @@ function DebtRow({ group, todayDate }: { group: UpcomingGroup; todayDate: string
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium" title={name}>{name}</p>
         <p className={cn("text-xs", overdue ? "font-medium text-negative" : "text-muted-foreground")}>
-          {overdue ? "Vencido el" : incoming ? "Pr?ximo cobro" : "Pr?ximo pago"} {shortDate(group.nextDate)} ? {money(group.nextAmount)}
-          {group.count > 1 && <span className="text-muted-foreground"> ? {group.count} {incoming ? "cobros" : "pagos"}</span>}
+          {overdue ? "Vencido el" : incoming ? "Próximo cobro" : "Próximo pago"} {shortDate(group.nextDate)} · {money(group.nextAmount)}
+          {group.count > 1 && <span className="text-muted-foreground"> · {group.count} {incoming ? "cobros" : "pagos"}</span>}
         </p>
       </div>
       <span className={cn("shrink-0 font-semibold tabular-nums", incoming ? "text-positive" : "text-negative")}>{money(group.total)}</span>

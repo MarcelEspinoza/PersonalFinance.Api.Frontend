@@ -180,7 +180,7 @@ export function Dashboard() {
           onSelectMonth={goTo}
         />
 
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <UpcomingTripsCard />
           <DebtOverviewCard year={selectedYear} month={selectedMonth} />
         </div>

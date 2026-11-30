@@ -30,7 +30,7 @@ export function UpcomingTripsCard() {
   }, [userId, reload]);
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-5" aria-label="Próximos viajes">
+    <section className="h-full space-y-4 rounded-xl border bg-card p-5" aria-label="Próximos viajes">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold"><Plane className="h-4 w-4" /> Próximos viajes</h2>
         <Button asChild size="sm" variant="ghost"><Link to="/trips">Ver viajes <ChevronRight className="h-4 w-4" /></Link></Button>
