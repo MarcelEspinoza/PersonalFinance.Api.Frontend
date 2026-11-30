@@ -12,6 +12,51 @@ function fullDate(value: string) {
   return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
 }
 
+const upcomingMonths = 6;
+
+function shortDate(value: string) {
+  return `${value.slice(8, 10)}/${value.slice(5, 7)}`;
+}
+
+function monthsAhead(value: string, months: number) {
+  const date = new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1 + months, Number(value.slice(8, 10)));
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+interface UpcomingGroup {
+  key: string;
+  name: string;
+  incoming: boolean;
+  nextDate: string;
+  nextAmount: number;
+  total: number;
+  count: number;
+}
+
+function groupName(item: LoanOverviewItem) {
+  if (item.counterpartyName) return item.counterpartyName;
+  const [person] = item.title.split(" - ");
+  return item.title.includes("(efectivo)") ? `${person} (efectivo)` : item.title;
+}
+
+function groupUpcoming(items: LoanOverviewItem[]): UpcomingGroup[] {
+  const groups = new Map<string, UpcomingGroup>();
+  for (const item of items) {
+    const name = groupName(item);
+    const incoming = item.direction === "in";
+    const amount = item.nextAmount != null && item.nextAmount > 0 ? item.nextAmount : item.remainingAmount;
+    const key = `${incoming ? "in" : "out"}:${name}`;
+    const group = groups.get(key);
+    if (group) {
+      group.total += amount;
+      group.count += 1;
+    } else {
+      groups.set(key, { key, name, incoming, nextDate: item.nextDate!, nextAmount: amount, total: amount, count: 1 });
+    }
+  }
+  return [...groups.values()];
+}
+
 function byNextDate(a: LoanOverviewItem, b: LoanOverviewItem) {
   if (!a.nextDate || !b.nextDate) return a.nextDate ? -1 : b.nextDate ? 1 : a.title.localeCompare(b.title);
   return a.nextDate.localeCompare(b.nextDate) || a.title.localeCompare(b.title);
@@ -36,8 +81,11 @@ export function DebtOverviewCard({ year, month }: { year: number; month: number 
     return () => { active = false; };
   }, [year, month, userId, reload]);
 
-  const items = overview ? [...overview.items].sort(byNextDate) : [];
   const todayDate = today();
+  const horizon = monthsAhead(todayDate, upcomingMonths);
+  const allItems = overview ? [...overview.items].sort(byNextDate) : [];
+  const items = groupUpcoming(allItems.filter(item => !!item.nextDate && item.nextDate <= horizon));
+  const hiddenCount = allItems.filter(item => !item.nextDate || item.nextDate > horizon).length;
 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5" aria-label="Deudas y cobros">
@@ -59,12 +107,24 @@ export function DebtOverviewCard({ year, month }: { year: number; month: number 
             <div><p className="text-xs text-muted-foreground">Pagos con fecha este mes</p><p className="mt-1 text-xl font-semibold">{money(overview.dueThisMonth)}</p></div>
             <div><p className="text-xs text-muted-foreground">Pendiente por cobrar</p><p className="mt-1 text-xl font-semibold text-positive">{money(overview.receivable)}</p></div>
           </div>
-          {items.length === 0 ? (
+          {allItems.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tienes deudas ni cobros pendientes. ¡Todo al día!</p>
           ) : (
-            <ul className="divide-y border-t">
-              {items.map(item => <DebtRow key={`${item.source}:${item.id}`} item={item} todayDate={todayDate} />)}
-            </ul>
+            <div className="space-y-2 border-t pt-3">
+              <h3 className="text-xs font-medium text-muted-foreground">Próximos {upcomingMonths} meses</h3>
+              {items.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No tienes pagos ni cobros en los próximos {upcomingMonths} meses.</p>
+              ) : (
+                <ul className="divide-y">
+                  {items.map(group => <DebtRow key={group.key} group={group} todayDate={todayDate} />)}
+                </ul>
+              )}
+              {hiddenCount > 0 && (
+                <Link to="/loans" className="block text-xs text-muted-foreground hover:underline">
+                  {hiddenCount === 1 ? "1 más" : `${hiddenCount} más`} sin fecha o más adelante · Ver todas
+                </Link>
+              )}
+            </div>
           )}
           {overview.payable > 0 && (
             <p className="text-sm">
@@ -83,55 +143,22 @@ export function DebtOverviewCard({ year, month }: { year: number; month: number 
   );
 }
 
-function DebtRow({ item, todayDate }: { item: LoanOverviewItem; todayDate: string }) {
-  const incoming = item.direction === "in";
-  const total = item.totalAmount ?? item.remainingAmount;
-  const paid = item.paidAmount ?? Math.max(0, total - item.remainingAmount);
-  const ratio = total > 0 ? Math.min(1, Math.max(0, paid / total)) : 0;
-  const overdue = !!item.nextDate && item.nextDate < todayDate;
-  const name = item.counterpartyName ?? item.title;
+function DebtRow({ group, todayDate }: { group: UpcomingGroup; todayDate: string }) {
+  const { incoming, name } = group;
+  const overdue = group.nextDate < todayDate;
   return (
-    <li className="space-y-2 py-3 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <span className={cn("mt-0.5 rounded-full p-1", incoming ? "bg-positive-soft text-positive" : "bg-negative-soft text-negative")}>
-            {incoming ? <ArrowDownLeft className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-medium" title={name}>
-              {name}
-              {item.counterpartyName && <span className="text-muted-foreground"> · {item.title}</span>}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              <span className={incoming ? "text-positive" : "text-negative"}>{incoming ? "Me deben" : "Debo"}</span>
-              {" · "}
-              {item.nextDate ? (
-                <span className={cn(overdue && "font-medium text-negative")}>
-                  {overdue ? "Vencido el" : incoming ? "Próximo cobro" : "Próximo pago"} {fullDate(item.nextDate)}
-                  {item.nextAmount != null && item.nextAmount > 0 && ` · ${money(item.nextAmount)}`}
-                </span>
-              ) : (
-                <span>Sin fecha prevista</span>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-4 text-right text-sm">
-          <div><p className="text-xs text-muted-foreground">Total</p><p className="font-semibold tabular-nums">{money(total)}</p></div>
-          <div><p className="text-xs text-muted-foreground">{incoming ? "Cobrado" : "Pagado"}</p><p className="font-semibold tabular-nums">{money(paid)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Pendiente</p><p className={cn("font-semibold tabular-nums", incoming ? "text-positive" : "text-negative")}>{money(item.remainingAmount)}</p></div>
-        </div>
+    <li className="flex items-center gap-3 py-2 text-sm">
+      <span className={cn("shrink-0 rounded-full p-1", incoming ? "bg-positive-soft text-positive" : "bg-negative-soft text-negative")} aria-label={incoming ? "Me deben" : "Debo"}>
+        {incoming ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium" title={name}>{name}</p>
+        <p className={cn("text-xs", overdue ? "font-medium text-negative" : "text-muted-foreground")}>
+          {overdue ? "Vencido el" : incoming ? "Pr?ximo cobro" : "Pr?ximo pago"} {shortDate(group.nextDate)} ? {money(group.nextAmount)}
+          {group.count > 1 && <span className="text-muted-foreground"> ? {group.count} {incoming ? "cobros" : "pagos"}</span>}
+        </p>
       </div>
-      <div
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-label={`${name}: ${Math.round(ratio * 100)} % ${incoming ? "cobrado" : "pagado"}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(ratio * 100)}
-      >
-        <div className={cn("h-full rounded-full", incoming ? "bg-positive" : "bg-primary")} style={{ width: `${ratio * 100}%` }} />
-      </div>
+      <span className={cn("shrink-0 font-semibold tabular-nums", incoming ? "text-positive" : "text-negative")}>{money(group.total)}</span>
     </li>
   );
 }

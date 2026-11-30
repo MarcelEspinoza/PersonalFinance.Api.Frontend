@@ -180,8 +180,10 @@ export function Dashboard() {
           onSelectMonth={goTo}
         />
 
-        <DebtOverviewCard year={selectedYear} month={selectedMonth} />
-        <UpcomingTripsCard />
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <UpcomingTripsCard />
+          <DebtOverviewCard year={selectedYear} month={selectedMonth} />
+        </div>
 
         <section aria-label="Más cosas" className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">

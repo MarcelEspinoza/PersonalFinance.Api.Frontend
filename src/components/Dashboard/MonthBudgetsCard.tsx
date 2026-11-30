@@ -22,6 +22,7 @@ interface UnlimitedLine {
 }
 
 const warningRatio = 0.8;
+const everydayPrefixes = ["Supermercado", "Ocio", "Restaurantes", "Mascotas"];
 
 function conceptSpent(concept: MonthlyConcept) {
   return concept.entries
@@ -97,12 +98,14 @@ export function MonthBudgetsCard({ year, month }: { year: number; month: number 
     );
   }
   if (budgets.limited.length === 0) return null;
+  const everyday = budgets.limited.filter(line => everydayPrefixes.some(prefix => line.name.startsWith(prefix)));
+  if (everyday.length === 0) return null;
 
   return (
     <section className="space-y-2" aria-label="Te queda este mes">
       <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Wallet className="h-4 w-4" /> Te queda este mes</h2>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {budgets.limited.map(line => <BudgetTile key={line.conceptId} line={line} />)}
+        {everyday.map(line => <BudgetTile key={line.conceptId} line={line} />)}
       </ul>
     </section>
   );
