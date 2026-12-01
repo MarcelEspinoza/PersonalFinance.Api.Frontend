@@ -126,6 +126,16 @@ export function PasanacoDetail({ pasanaco, participants, payments, onRefresh, on
     }
   };
 
+  const handleToggleQuotaPaidByMe = async (participantId: string, quotaPaidByMe: boolean) => {
+    try {
+      await pasanacoService.setQuotaPaidByMe(pasanaco.id, participantId, quotaPaidByMe);
+      await onRefresh();
+    } catch (err) {
+      console.error("Error guardando quién paga la cuota", err);
+      alert(apiErrorText(err, "No se pudo guardar el cambio"));
+    }
+  };
+
   const handleAdvance = async () => {
     const nextLabel = monthLabel(next.month, next.year).toLowerCase();
     const message = pendingCount === 0
@@ -334,6 +344,27 @@ export function PasanacoDetail({ pasanaco, participants, payments, onRefresh, on
                   <Button type="button" disabled={adding} onClick={() => void handleAddParticipant()}>
                     {adding ? "Añadiendo…" : "Añadir"}
                   </Button>
+                </div>
+              </div>
+            )}
+
+            {participants.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium">Cuotas que pago yo</h4>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Marca tus números y los de quien te da su cuota para que la pagues tú. Cuando se pague tu salida del concepto «Pasanaco» de un mes, esas cuotas se marcan pagadas solas.
+                </p>
+                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  {enriched.map((p) => (
+                    <label key={p.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={p.quotaPaidByMe}
+                        onChange={(e) => void handleToggleQuotaPaidByMe(p.id, e.target.checked)}
+                      />
+                      #{p.assignedNumber} {p.name}
+                    </label>
+                  ))}
                 </div>
               </div>
             )}

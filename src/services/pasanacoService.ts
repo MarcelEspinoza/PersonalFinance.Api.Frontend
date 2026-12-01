@@ -18,6 +18,7 @@ export interface Participant {
   name: string;
   assignedNumber: number; // número del sorteo
   hasReceived: boolean;
+  quotaPaidByMe: boolean;
 }
 
 export interface PasanacoSetup {
@@ -62,6 +63,8 @@ export const pasanacoService = {
     apiClient.post(`/pasanacos/${id}/participants`, data),
   deleteParticipant: (id: string, participantId: string) =>
     apiClient.delete(`/pasanacos/${id}/participants/${participantId}`),
+  setQuotaPaidByMe: (id: string, participantId: string, quotaPaidByMe: boolean) =>
+    apiClient.put(`/pasanacos/${id}/participants/${participantId}/quota-paid-by-me`, { quotaPaidByMe }),
 
   // Pagos
   getPayments: (id: string, month: number, year: number) =>
