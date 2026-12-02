@@ -328,7 +328,9 @@ export function ZeusPage() {
         onSaved={data => saved(data, "Pago o previsión guardado. Solo los pagos confirmados figuran como pagados.")} />}
       {care && <ZeusCareDialog provider={provider} stay={care.stay} onClose={() => setCare(null)}
         onSaved={(data, id) => {
-          saved(data, "Registro guardado. Elige pago o previsión; si cierras, quedará pendiente sin gasto.");
+          saved(data, care.stay && isCareForecast(care.stay) ? "Registro guardado. Su previsión se ajustó al nuevo precio."
+            : care.stay?.expense ? "Registro guardado."
+            : "Registro guardado. Elige pago o previsión; si cierras, quedará pendiente sin gasto.");
           if (!care.stay && provider === "alessia") {
             const stay = data.careStays.find(stay => stay.id === id);
             if (stay) setPaymentStays([stay]);

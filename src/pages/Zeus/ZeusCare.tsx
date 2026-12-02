@@ -81,7 +81,9 @@ export function ZeusCareDialog({ provider, stay, onClose, onSaved }: {
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{kind === "cancellation" ? "Cargo por cancelación" : stay ? "Corregir estancia" : "Registrar estancia"} · {careProviderName(provider)}</DialogTitle>
-          <DialogDescription>Puedes anotarlo antes de que llegue el día. No consume bonos; después eliges si vincular un pago o crear una previsión.</DialogDescription>
+          <DialogDescription>{stay && isCareForecast(stay)
+            ? "Si cambias el precio, su previsión se ajusta sola."
+            : "Puedes anotarlo antes de que llegue el día. No consume bonos; después eliges si vincular un pago o crear una previsión."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="space-y-4">
@@ -196,10 +198,10 @@ export function ZeusCareSection({ provider, stays, month, busy, onAdd, onEdit, o
             </p>
           </div>
           <div className="flex gap-1">
-            {stay.expense ? <Button variant="ghost" size="icon" aria-label={`Desvincular pago o previsión del ${shortDate(stay.date)}`}
-              disabled={busy} onClick={() => onUnlink(stay)}><Unlink className="h-4 w-4" /></Button>
-              : <Button variant="ghost" size="icon" aria-label={`Corregir estancia del ${shortDate(stay.date)}`}
-                disabled={busy} onClick={() => onEdit(stay)}><Pencil className="h-4 w-4" /></Button>}
+            {!paid && <Button variant="ghost" size="icon" aria-label={`Corregir estancia del ${shortDate(stay.date)}`}
+              disabled={busy} onClick={() => onEdit(stay)}><Pencil className="h-4 w-4" /></Button>}
+            {stay.expense && <Button variant="ghost" size="icon" aria-label={`Desvincular pago o previsión del ${shortDate(stay.date)}`}
+              disabled={busy} onClick={() => onUnlink(stay)}><Unlink className="h-4 w-4" /></Button>}
             <Button variant="ghost" size="icon" aria-label={`Borrar estancia del ${shortDate(stay.date)}`}
               disabled={busy} onClick={() => onRemove(stay)}><Trash2 className="h-4 w-4" /></Button>
           </div>
