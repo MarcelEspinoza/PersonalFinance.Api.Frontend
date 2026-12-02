@@ -9,7 +9,7 @@ import { Input } from "../../components/ui/input";
 import { ConfirmEntryDialog, type ConfirmFormValues } from "../../components/Ledger/ConfirmEntryDialog";
 import { chatErrorMessage } from "../../services/chatService";
 import {
-  ZeusService, duration, isCareForecast, type ZeusCareProvider, type ZeusCareStay,
+  ZeusService, duration, isCareForecast, isPassForecast, type ZeusCareProvider, type ZeusCareStay,
   type ZeusExpense, type ZeusPass, type ZeusSummary, type ZeusUsage,
 } from "../../services/zeusService";
 import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledger";
@@ -31,6 +31,7 @@ export function ZeusPage() {
   const [care, setCare] = useState<{ stay: ZeusCareStay | null } | null>(null);
   const [paymentStays, setPaymentStays] = useState<ZeusCareStay[] | null>(null);
   const [confirming, setConfirming] = useState<ZeusExpense | null>(null);
+  const [confirmingPassId, setConfirmingPassId] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export function ZeusPage() {
     setCare(null);
     setPaymentStays(null);
     setConfirming(null);
+    setConfirmingPassId(null);
     setConfirmError(null);
     setError(null);
     setMessage(text);
@@ -123,7 +125,10 @@ export function ZeusPage() {
     setBusy(confirming.id);
     setConfirmError(null);
     try {
-      saved(await ZeusService.confirmCarePayment(confirming.id, values), "Pago confirmado. Se ha utilizado la previsión existente, sin crear otro gasto.");
+      saved(confirmingPassId
+        ? await ZeusService.confirmPassPayment(confirmingPassId, values)
+        : await ZeusService.confirmCarePayment(confirming.id, values),
+      "Pago confirmado. Se ha utilizado la previsión existente, sin crear otro gasto.");
     } catch (err) {
       setConfirmError(chatErrorMessage(err, "No se pudo confirmar el pago."));
     } finally {
@@ -214,8 +219,8 @@ export function ZeusPage() {
                           <p className="mt-0.5 text-xs text-muted-foreground">{shortDate(pass.purchasedOn)} {pass.purchasedOn.slice(0, 4)} · {money(pass.expense.amount)}</p>
                         </div>
                       </div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs ${pass.remainingMinutes === 0 ? "bg-muted text-muted-foreground" : "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200"}`}>
-                        {pass.remainingMinutes === 0 ? "Agotado" : pass.id === currentPass?.id ? "En uso" : "Disponible"}
+                      <span className={`rounded-full px-2.5 py-1 text-xs ${isPassForecast(pass) ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : pass.remainingMinutes === 0 ? "bg-muted text-muted-foreground" : "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200"}`}>
+                        {isPassForecast(pass) ? "Previsto · sin pagar" : pass.remainingMinutes === 0 ? "Agotado" : pass.id === currentPass?.id ? "En uso" : "Disponible"}
                       </span>
                     </div>
                     <div>
@@ -236,6 +241,12 @@ export function ZeusPage() {
                         to={`/ledger?year=${pass.expense.date.slice(0, 4)}&month=${Number(pass.expense.date.slice(5, 7))}`}>
                         Ver gasto · {pass.expense.accountName}<ArrowUpRight className="h-3 w-3" />
                       </Link>
+                      {isPassForecast(pass) && (
+                        <Button variant="outline" size="sm" disabled={!!busy}
+                          onClick={() => { setConfirmError(null); setConfirmingPassId(pass.id); setConfirming(pass.expense); }}>
+                          Confirmar pago
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" disabled={!!busy || pass.usedMinutes + (pass.plannedMinutes ?? 0) > 0}
                         title={pass.usedMinutes + (pass.plannedMinutes ?? 0) > 0 ? "Corrige primero las horas utilizadas o previstas para retirar el bono." : "Retirar el bono sin borrar el gasto"}
                         onClick={() => void removePass(pass)}>
@@ -324,7 +335,7 @@ export function ZeusPage() {
           }
         }} />}
       <ConfirmEntryDialog open={!!confirming} entry={confirmingEntry} busy={!!busy} error={confirmError}
-        onOpenChange={open => { if (!open && !busy) setConfirming(null); }} onSubmit={values => void confirmCare(values)} />
+        onOpenChange={open => { if (!open && !busy) { setConfirming(null); setConfirmingPassId(null); } }} onSubmit={values => void confirmCare(values)} />
       {attendance && <ZeusUsageDialog usage={attendance.usage} onClose={() => setAttendance(null)}
         onSaved={data => saved(data, attendance.usage ? "Registro de horas corregido." : "Horas registradas. El saldo de sus bonos ya está actualizado.")} />}
     </div>

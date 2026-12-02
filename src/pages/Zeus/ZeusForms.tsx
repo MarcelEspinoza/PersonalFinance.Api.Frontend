@@ -36,7 +36,7 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
   const [packageId, setPackageId] = useState("6-10");
   const [hours, setHours] = useState("60");
   const [selectedStayIds, setSelectedStayIds] = useState(() => stays?.map(stay => stay.id) ?? []);
-  const [mode, setMode] = useState<"existing" | "new" | "forecast">(
+  const [mode, setMode] = useState<"existing" | "planned" | "new" | "forecast">(
     stays?.length && stays.every(stay => stay.date > today() && !stay.expense) ? "forecast" : "existing");
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [expenses, setExpenses] = useState<ZeusExpense[]>([]);
@@ -64,8 +64,8 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
     setEntryId("");
     const load = async () => {
       try {
-        if (mode === "existing") {
-          const candidates = await ZeusService.expenses(month, provider);
+        if (mode === "existing" || mode === "planned") {
+          const candidates = await ZeusService.expenses(month, provider, mode === "planned");
           if (active) setExpenses(candidates);
         } else {
           const [allAccounts, chart] = await Promise.all([
@@ -97,8 +97,8 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
       setError("Indica las horas del bono con un número entero positivo.");
       return;
     }
-    if (mode === "existing" && !selectedExpense) {
-      setError("Elige el gasto pagado que quieres vincular.");
+    if ((mode === "existing" || mode === "planned") && !selectedExpense) {
+      setError(mode === "planned" ? "Elige la previsión que quieres vincular." : "Elige el gasto pagado que quieres vincular.");
       return;
     }
     if (stays && (selectedStays.length === 0 || (mode === "existing" && selectedExpense
@@ -110,8 +110,8 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
     setBusy(true);
     try {
       const purchase = { conceptId, accountId, date, amount: Number(amount) };
-      const payment = mode === "existing" ? { ledgerEntryId: entryId }
-        : mode === "forecast" ? { newForecast: { ...purchase, amount: careTotal } } : { newExpense: purchase };
+      const payment = mode === "existing" || mode === "planned" ? { ledgerEntryId: entryId }
+        : mode === "forecast" ? { newForecast: stays ? { ...purchase, amount: careTotal } : purchase } : { newExpense: purchase };
       const summary = stays
         ? await ZeusService.payCare({ stayIds: selectedStayIds, ...payment })
         : await ZeusService.buy({ id, minutes: purchasedHours * 60, ...payment });
@@ -130,7 +130,7 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
           <DialogTitle>{provider ? `Pago o previsión · ${careProviderName(provider)}` : "Un nuevo bono para Zeus"}</DialogTitle>
           <DialogDescription>{stays
             ? "Elige un pago ya hecho o prevé lo que pagarás el día acordado. Una previsión no significa que ya esté pagado."
-            : "Bonos de la guardería. Las horas se acumulan y no caducan; se descuentan solo las horas reales."}</DialogDescription>
+            : "Bonos de la guardería. Las horas se acumulan y no caducan; se descuentan solo las horas reales. Si aún no lo has comprado, créalo como previsto y confirma el pago después."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
           <fieldset disabled={busy} className="space-y-5">
@@ -177,20 +177,22 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
             <label className={fieldClass}>
               {stays ? "Pago o previsión" : "Compra del bono"}
               <select aria-label={stays ? "Pago o previsión" : "Compra del bono"} className={selectClass} value={mode} onChange={event => {
-                setMode(event.target.value === "new" ? "new" : event.target.value === "forecast" ? "forecast" : "existing");
+                const value = event.target.value;
+                setMode(value === "new" || value === "forecast" || value === "planned" ? value : "existing");
                 setError(null);
                 setDate(event.target.value === "forecast" && selectedStays.length
                   ? [...selectedStays].sort((a, b) => a.date.localeCompare(b.date))[0].date : today());
               }}>
                 <option value="existing">Vincular un gasto ya pagado</option>
                 <option value="new">{stays ? "Registrar un pago nuevo y su gasto" : "Registrar una compra nueva y su gasto"}</option>
-                {stays && <option value="forecast">Crear previsión para el día acordado</option>}
+                {!stays && <option value="planned">Aún no lo compro · vincular una previsión que ya tengo</option>}
+                <option value="forecast">{stays ? "Crear previsión para el día acordado" : "Aún no lo compro · crear una previsión nueva"}</option>
               </select>
             </label>
-            {mode === "existing" && (
+            {(mode === "existing" || mode === "planned") && (
               <label className={fieldClass}>
-                Mes del gasto
-                <Input type="month" min="2000-01" max={today().slice(0, 7)} value={month}
+                {mode === "planned" ? "Mes de la previsión" : "Mes del gasto"}
+                <Input type="month" min="2000-01" max={mode === "planned" ? "9998-12" : today().slice(0, 7)} value={month}
                   onChange={event => { if (event.target.value) setMonth(event.target.value); }} required />
               </label>
             )}
@@ -198,22 +200,26 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
               <p role="status" className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Cargando compras…</p>
             ) : loadError ? (
               <div className="space-y-2"><FormError message={loadError} /><Button type="button" variant="outline" onClick={() => setReload(value => value + 1)}>Reintentar</Button></div>
-            ) : mode === "existing" ? (
+            ) : mode === "existing" || mode === "planned" ? (
               <div className="space-y-3">
                 <label className={fieldClass}>
-                  Gasto pagado
-                  <select aria-label="Gasto pagado" className={selectClass} value={entryId} onChange={event => setEntryId(event.target.value)} required>
-                    <option value="">Selecciona el gasto pagado</option>
+                  {mode === "planned" ? "Previsión" : "Gasto pagado"}
+                  <select aria-label={mode === "planned" ? "Previsión" : "Gasto pagado"} className={selectClass} value={entryId} onChange={event => setEntryId(event.target.value)} required>
+                    <option value="">{mode === "planned" ? "Selecciona la previsión" : "Selecciona el gasto pagado"}</option>
                     {expenses.map(expense => <option key={expense.id} value={expense.id}>
                       {shortDate(expense.date)} · {expense.description} · {money(expense.amount - (expense.allocatedAmount ?? 0))} disponibles · {expense.accountName}
                     </option>)}
                   </select>
                 </label>
-                {expenses.length === 0 && <p className="text-sm text-muted-foreground">No hay gastos disponibles en este mes. Prueba otro mes o registra una compra nueva.</p>}
+                {expenses.length === 0 && <p className="text-sm text-muted-foreground">{mode === "planned"
+                  ? "No hay previsiones libres en este mes. Prueba otro mes o crea una previsión nueva."
+                  : "No hay gastos disponibles en este mes. Prueba otro mes o registra una compra nueva."}</p>}
                 {selectedExpense && (
                   <div className="rounded-lg bg-muted p-3 text-sm">
                     <p className="font-medium">{money(selectedExpense.amount)} · {selectedExpense.accountName}</p>
-                    <p className="mt-1 text-muted-foreground">Pagado el {shortDate(selectedExpense.date)}. No se creará otro gasto.</p>
+                    <p className="mt-1 text-muted-foreground">{mode === "planned"
+                      ? `Previsto para el ${shortDate(selectedExpense.date)}. Las horas se podrán usar desde esa fecha; cuando pagues, confirma el pago y no se creará otro gasto.`
+                      : `Pagado el ${shortDate(selectedExpense.date)}. No se creará otro gasto.`}</p>
                     {stays && <p className="mt-1 text-muted-foreground">
                       Ya asignados: {money(selectedExpense.allocatedAmount ?? 0)}. Disponible: {money(selectedExpense.amount - (selectedExpense.allocatedAmount ?? 0))}.
                       {Math.round((selectedExpense.amount - (selectedExpense.allocatedAmount ?? 0)) * 100) >= Math.round(careTotal * 100)
@@ -227,15 +233,15 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
             ) : (
               <div className="space-y-4 rounded-lg border p-4">
                 <p className="text-sm text-muted-foreground">{mode === "forecast"
-                  ? "Se creará un gasto previsto en Mes para esa fecha. Contará en la previsión de dinero disponible, pero no restará del saldo real ni figurará pagado."
+                  ? `Se creará un gasto previsto en Mes para esa fecha. Contará en la previsión de dinero disponible, pero no restará del saldo real ni figurará pagado.${stays ? "" : " Las horas del bono se podrán usar desde esa fecha."}`
                   : "Solo si este pago todavía no está registrado: se creará un gasto pagado y descontará su importe de la cuenta."}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={fieldClass}>{mode === "forecast" ? "Día previsto del pago" : stays ? "Fecha del pago" : "Fecha de compra"}
+                  <label className={fieldClass}>{mode === "forecast" ? stays ? "Día previsto del pago" : "Día previsto de compra" : stays ? "Fecha del pago" : "Fecha de compra"}
                     <Input type="date" min="2000-01-01" max={mode === "forecast" ? "9998-12-31" : today()} value={date} onChange={event => setDate(event.target.value)} required />
                   </label>
                   <label className={fieldClass}>{mode === "forecast" ? "Importe previsto (€)" : stays ? "Importe del pago (€)" : "Precio (€)"}
-                    <Input type="number" min="0.01" max="999999999" step="0.01" readOnly={mode === "forecast"}
-                      value={mode === "forecast" ? careTotal : amount} onChange={event => setAmount(event.target.value)} required />
+                    <Input type="number" min="0.01" max="999999999" step="0.01" readOnly={!!stays && mode === "forecast"}
+                      value={stays && mode === "forecast" ? careTotal : amount} onChange={event => setAmount(event.target.value)} required />
                   </label>
                 </div>
                 {stays && mode !== "forecast" && Number(amount) >= careTotal && <p className="text-sm text-muted-foreground">
@@ -261,7 +267,8 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
               <Button type="submit" disabled={loading || !!loadError}>
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {stays ? mode === "forecast" ? "Crear previsión sin marcar pagado" : mode === "new" ? "Registrar pago y crear gasto" : "Vincular pago"
-                  : mode === "new" ? "Comprar bono y crear gasto" : "Guardar bono"}
+                  : mode === "new" ? "Comprar bono y crear gasto" : mode === "forecast" ? "Crear bono previsto"
+                    : mode === "planned" ? "Guardar bono previsto" : "Guardar bono"}
               </Button>
             </DialogFooter>
           </fieldset>

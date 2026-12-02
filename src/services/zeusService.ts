@@ -114,6 +114,11 @@ export interface BuyZeusPass {
   minutes: number;
   ledgerEntryId?: string;
   newExpense?: { conceptId: string; accountId: string; date: string; amount: number };
+  newForecast?: BuyZeusPass["newExpense"];
+}
+
+export function isPassForecast(pass: ZeusPass) {
+  return pass.expense.status === EntryStatus.Planned || pass.expense.status === EntryStatus.Pending;
 }
 
 export interface SaveZeusUsage {
@@ -133,11 +138,13 @@ export function duration(minutes: number) {
 
 export const ZeusService = {
   get: async () => (await apiClient.get<ZeusSummary>("/zeus")).data,
-  expenses: async (month: string, provider?: ZeusCareProvider) => (await apiClient.get<ZeusExpense[]>("/zeus/expenses", {
-    params: { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)), provider },
+  expenses: async (month: string, provider?: ZeusCareProvider, forecasts = false) => (await apiClient.get<ZeusExpense[]>("/zeus/expenses", {
+    params: { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)), provider, forecasts: forecasts || undefined },
   })).data,
   buy: async (payload: BuyZeusPass) => (await apiClient.post<ZeusSummary>("/zeus/passes", payload)).data,
   removePass: async (id: string) => (await apiClient.delete<ZeusSummary>(`/zeus/passes/${id}`)).data,
+  confirmPassPayment: async (id: string, payload: ConfirmLedgerEntryPayload) =>
+    (await apiClient.post<ZeusSummary>(`/zeus/passes/${id}/confirm`, payload)).data,
   saveUsage: async (payload: SaveZeusUsage, editing: boolean) => editing
     ? (await apiClient.put<ZeusSummary>(`/zeus/usage/${payload.id}`, payload)).data
     : (await apiClient.post<ZeusSummary>("/zeus/usage", payload)).data,
