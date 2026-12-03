@@ -15,7 +15,7 @@ import {
 import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledger";
 import { money, shortDate, today } from "../../utils/civilDate";
 import { FormError, ZeusPurchaseDialog, ZeusUsageDialog } from "./ZeusForms";
-import { ZeusCareDialog, ZeusCareSection } from "./ZeusCare";
+import { ZeusCareDialog, ZeusCareSection, ZeusStayItem, type ZeusStayActions } from "./ZeusCare";
 import { ZeusCalendar } from "./ZeusCalendar";
 
 export function ZeusPage() {
@@ -145,6 +145,17 @@ export function ZeusPage() {
   } : null;
 
   const usages = summary?.usages.filter(usage => usage.date.startsWith(month)) ?? [];
+  const daycareStays = summary?.careStays?.filter(stay => stay.provider === "daycare") ?? [];
+  const monthStays = daycareStays.filter(stay => stay.date.startsWith(month));
+  const stayActions: ZeusStayActions = {
+    busy: !!busy, onEdit: stay => setCare({ stay }), onRemove: stay => void removeCare(stay),
+    onUnlink: stay => void unlinkCare(stay), onPay: setPaymentStays,
+    onConfirm: expense => { setConfirmError(null); setConfirming(expense); },
+  };
+  const dayRecords = [
+    ...usages.map(usage => ({ date: usage.date, usage, stay: null })),
+    ...monthStays.map(stay => ({ date: stay.date, usage: null, stay })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
   const usedThisMonth = usages.filter(usage => !usage.isPlanned).reduce((total, usage) => total + usage.minutes, 0);
   const plannedThisMonth = usages.filter(usage => usage.isPlanned).reduce((total, usage) => total + usage.minutes, 0);
   const plannedMinutes = summary?.plannedMinutes ?? 0;
@@ -286,17 +297,19 @@ export function ZeusPage() {
                 </strong>
               </div>
               {historyView === "calendar" ? (
-                <ZeusCalendar month={month} usages={usages} stays={summary?.careStays ?? []} busy={!!busy}
+                <ZeusCalendar month={month} usages={usages} stays={daycareStays} busy={!!busy}
                   onAdd={date => setAttendance({ usage: null, date })} onEdit={usage => setAttendance({ usage })}
-                  onRemove={usage => void removeUsage(usage)} />
-              ) : usages.length === 0 ? (
+                  onRemove={usage => void removeUsage(usage)} stayActions={stayActions} />
+              ) : dayRecords.length === 0 ? (
                 <div className="space-y-2 p-8 text-center text-sm text-muted-foreground">
                   <PawPrint className="mx-auto h-7 w-7 text-teal-600" />
-                  <p>Todavía no hay horas registradas en este mes.</p>
+                  <p>Todavía no hay horas ni noches registradas en este mes.</p>
                 </div>
               ) : (
                 <ul className="divide-y">
-                  {usages.map(usage => (
+                  {dayRecords.map(({ usage, stay }) => stay ? (
+                    <li key={stay.id} className="px-5 py-4"><ZeusStayItem stay={stay} {...stayActions} /></li>
+                  ) : usage && (
                     <li key={usage.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -326,15 +339,13 @@ export function ZeusPage() {
       )}
       {summary && !loading && (
         <div className="space-y-4">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          {provider !== "daycare" && <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <CalendarDays className="h-4 w-4" />Mes de las estancias
             <Input aria-label="Mes de las estancias" type="month" className="w-auto" min="2000-01" max="9998-12" value={month}
               onChange={event => { if (event.target.value) setMonth(event.target.value); }} />
-          </label>
-          <ZeusCareSection provider={provider} stays={summary.careStays ?? []} month={month} busy={!!busy}
-            onAdd={() => setCare({ stay: null })} onEdit={stay => setCare({ stay })}
-            onRemove={stay => void removeCare(stay)} onUnlink={stay => void unlinkCare(stay)} onPay={setPaymentStays}
-            onConfirm={expense => { setConfirmError(null); setConfirming(expense); }} />
+          </label>}
+          <ZeusCareSection provider={provider} stays={summary.careStays ?? []} month={month} showLists={provider !== "daycare"}
+            onAdd={() => setCare({ stay: null })} {...stayActions} />
         </div>
       )}
       {buying && <ZeusPurchaseDialog onClose={() => setBuying(false)} onSaved={data => saved(data, "Bono guardado y vinculado a su gasto.")} />}

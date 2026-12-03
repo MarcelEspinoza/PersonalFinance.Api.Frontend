@@ -158,31 +158,20 @@ export function ZeusCareDialog({ provider, stay, onClose, onSaved }: {
   );
 }
 
-export function ZeusCareSection({ provider, stays, month, busy, onAdd, onEdit, onRemove, onUnlink, onPay, onConfirm }: {
-  provider: ZeusCareProvider;
-  stays: ZeusCareStay[];
-  month: string;
+export type ZeusStayActions = {
   busy: boolean;
-  onAdd: () => void;
   onEdit: (stay: ZeusCareStay) => void;
   onRemove: (stay: ZeusCareStay) => void;
   onUnlink: (stay: ZeusCareStay) => void;
   onPay: (stays: ZeusCareStay[]) => void;
   onConfirm: (expense: ZeusExpense) => void;
-}) {
-  const ownStays = stays.filter(stay => stay.provider === provider);
-  const visible = ownStays.filter(stay => stay.date <= today() && stay.date.startsWith(month));
-  const upcoming = ownStays.filter(stay => stay.date > today()).sort((a, b) => a.date.localeCompare(b.date));
-  const pending = ownStays.filter(stay => !isCarePaid(stay));
-  const paid = ownStays.filter(isCarePaid).reduce((sum, stay) => sum + stay.amount, 0);
-  const outstanding = Math.round(pending.reduce((sum, stay) => sum + stay.amount, 0) * 100) / 100;
-  const forecast = ownStays.filter(isCareForecast).reduce((sum, stay) => sum + stay.amount, 0);
-  const Icon = provider === "daycare" ? Moon : Heart;
-  const renderStay = (stay: ZeusCareStay) => {
+};
+
+export function ZeusStayItem({ stay, busy, onEdit, onRemove, onUnlink, onPay, onConfirm }: ZeusStayActions & { stay: ZeusCareStay }) {
     const paid = isCarePaid(stay);
     const forecast = isCareForecast(stay);
     return (
-      <li key={stay.id} className="space-y-3 px-5 py-4">
+      <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2">
@@ -221,9 +210,29 @@ export function ZeusCareSection({ provider, stays, month, busy, onAdd, onEdit, o
           </Link>
           {paid && <p>{money(stay.amount)} asignados a este registro; {money(stay.expense.amount - (stay.expense.allocatedAmount ?? 0))} del pago aún sin asignar.</p>}
         </div>}
-      </li>
+      </div>
     );
-  };
+}
+
+export function ZeusCareSection({ provider, stays, month, showLists = true, onAdd, ...actions }: ZeusStayActions & {
+  provider: ZeusCareProvider;
+  stays: ZeusCareStay[];
+  month: string;
+  showLists?: boolean;
+  onAdd: () => void;
+}) {
+  const { busy, onPay } = actions;
+  const ownStays = stays.filter(stay => stay.provider === provider);
+  const visible = ownStays.filter(stay => stay.date <= today() && stay.date.startsWith(month));
+  const upcoming = ownStays.filter(stay => stay.date > today()).sort((a, b) => a.date.localeCompare(b.date));
+  const pending = ownStays.filter(stay => !isCarePaid(stay));
+  const paid = ownStays.filter(isCarePaid).reduce((sum, stay) => sum + stay.amount, 0);
+  const outstanding = Math.round(pending.reduce((sum, stay) => sum + stay.amount, 0) * 100) / 100;
+  const forecast = ownStays.filter(isCareForecast).reduce((sum, stay) => sum + stay.amount, 0);
+  const Icon = provider === "daycare" ? Moon : Heart;
+  const renderStay = (stay: ZeusCareStay) => (
+    <li key={stay.id} className="px-5 py-4"><ZeusStayItem stay={stay} {...actions} /></li>
+  );
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -251,10 +260,11 @@ export function ZeusCareSection({ provider, stays, month, busy, onAdd, onEdit, o
           ))}
         </div>
       </div>
-      {upcoming.length > 0 && <div className="space-y-2">
+      {showLists && upcoming.length > 0 && <div className="space-y-2">
         <h3 className="flex items-center gap-2 font-medium"><CalendarDays className="h-4 w-4" />Próximos cuidados y cargos pactados</h3>
         <Card className="overflow-hidden"><ul className="divide-y">{upcoming.map(renderStay)}</ul></Card>
       </div>}
+      {showLists && <>
       <h3 className="font-medium">Historial · {monthLabel(Number(month.slice(0, 4)), Number(month.slice(5, 7)))}</h3>
       <Card className="overflow-hidden">
         {visible.length === 0 ? <div className="space-y-2 p-8 text-center text-sm text-muted-foreground">
@@ -263,6 +273,7 @@ export function ZeusCareSection({ provider, stays, month, busy, onAdd, onEdit, o
           {visible.map(renderStay)}
         </ul>}
       </Card>
+      </>}
     </section>
   );
 }

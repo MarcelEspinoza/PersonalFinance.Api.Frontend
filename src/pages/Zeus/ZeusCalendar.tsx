@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Moon, Pencil, Plus, Sun, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { careProviderName, duration, type ZeusCareStay, type ZeusUsage } from "../../services/zeusService";
+import { duration, type ZeusCareStay, type ZeusUsage } from "../../services/zeusService";
 import { shortDate, today } from "../../utils/civilDate";
+import { ZeusStayItem, type ZeusStayActions } from "./ZeusCare";
 
 const weekDays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -14,6 +15,7 @@ type Props = {
   onAdd: (date: string) => void;
   onEdit: (usage: ZeusUsage) => void;
   onRemove: (usage: ZeusUsage) => void;
+  stayActions: ZeusStayActions;
 };
 
 function isoDate(year: number, month: number, day: number) {
@@ -53,7 +55,7 @@ function providerShortName(stay: ZeusCareStay) {
   return stay.provider === "alessia" ? "Alessia" : "Guardería";
 }
 
-export function ZeusCalendar({ month, usages, stays, busy, onAdd, onEdit, onRemove }: Props) {
+export function ZeusCalendar({ month, usages, stays, busy, onAdd, onEdit, onRemove, stayActions }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const cells = monthDays(month);
   const careByDate = staysByDate(stays);
@@ -140,15 +142,8 @@ export function ZeusCalendar({ month, usages, stays, busy, onAdd, onEdit, onRemo
             </div>
           ))}
           {selectedStays.map(stay => (
-            <div key={stay.id} className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm">
-              {stay.kind === "night" ? <Moon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" /> : <Sun className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />}
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {stay.kind === "night" ? `Noche ${shortDate(selectedDate)}–${shortDate(addDays(selectedDate, 1))}` : `${stay.startTime?.slice(0, 5)}–${stay.endTime?.slice(0, 5)}`} · {careProviderName(stay.provider)}
-                </p>
-                {stay.note && <p className="mt-1 break-words text-muted-foreground">{stay.note}</p>}
-                <p className="mt-1 text-xs text-muted-foreground">Se gestiona en la sección de estancias, más abajo.</p>
-              </div>
+            <div key={stay.id} className="rounded-lg border px-4 py-3">
+              <ZeusStayItem stay={stay} {...stayActions} />
             </div>
           ))}
         </div>
