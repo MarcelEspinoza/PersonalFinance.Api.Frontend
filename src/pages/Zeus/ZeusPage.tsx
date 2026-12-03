@@ -13,7 +13,7 @@ import {
   type ZeusExpense, type ZeusPass, type ZeusSummary, type ZeusUsage,
 } from "../../services/zeusService";
 import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledger";
-import { money, shortDate, today } from "../../utils/civilDate";
+import { money, monthLabel, shortDate, today } from "../../utils/civilDate";
 import { FormError, ZeusPurchaseDialog, ZeusUsageDialog } from "./ZeusForms";
 import { ZeusCareDialog, ZeusCareSection, ZeusStayItem, type ZeusStayActions } from "./ZeusCare";
 import { ZeusCalendar } from "./ZeusCalendar";
@@ -166,7 +166,8 @@ export function ZeusPage() {
   const isPassFinished = (pass: ZeusPass) => pass.remainingMinutes === 0 && (pass.plannedMinutes ?? 0) === 0 && !isPassForecast(pass);
   const finishedPasses = summary?.passes.filter(isPassFinished) ?? [];
   const shownPasses = summary?.passes.filter(pass => showFinishedPasses || !isPassFinished(pass)) ?? [];
-  const nightsPaid = daycareStays.filter(isCarePaid).reduce((sum, stay) => sum + stay.amount, 0);
+  const monthNights = monthStays.filter(stay => stay.kind === "night").reduce((sum, stay) => sum + Math.max(stay.nights, 1), 0);
+  const monthNightsAmount = monthStays.reduce((sum, stay) => sum + stay.amount, 0);
   const nightsPending = daycareStays.filter(stay => !isCarePaid(stay));
   const nightsOutstanding = Math.round(nightsPending.reduce((sum, stay) => sum + stay.amount, 0) * 100) / 100;
 
@@ -219,7 +220,8 @@ export function ZeusPage() {
             <Metric icon={Ticket} label="Horas compradas" value={duration(summary.purchasedMinutes)} />
             <Metric icon={Clock} label="Horas utilizadas en total" value={duration(summary.usedMinutes)} />
             <Metric icon={Heart} label="Invertido en bonos de guardería" value={money(summary.totalSpent)} />
-            <Metric icon={Moon} label="Noches pagadas (aparte del bono)" value={money(nightsPaid)} />
+            <Metric icon={Moon} label={`Noches de ${monthLabel(Number(month.slice(0, 4)), Number(month.slice(5, 7)))} (aparte del bono)`}
+              value={`${monthNights} ${monthNights === 1 ? "noche" : "noches"} · ${money(monthNightsAmount)}`} />
           </div>
           {nightsOutstanding > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
