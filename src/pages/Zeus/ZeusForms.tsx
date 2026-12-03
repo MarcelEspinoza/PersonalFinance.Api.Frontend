@@ -278,9 +278,9 @@ export function ZeusPurchaseDialog({ onClose, onSaved, stays }: DialogProps & { 
   );
 }
 
-export function ZeusUsageDialog({ usage, onClose, onSaved }: DialogProps & { usage: ZeusUsage | null }) {
+export function ZeusUsageDialog({ usage, initialDate, onClose, onSaved }: DialogProps & { usage: ZeusUsage | null; initialDate?: string }) {
   const [id] = useState(() => usage?.id ?? crypto.randomUUID());
-  const [date, setDate] = useState(usage?.date ?? today());
+  const [date, setDate] = useState(usage?.date ?? initialDate ?? today());
   const [startTime, setStartTime] = useState(usage?.startTime?.slice(0, 5) ?? "");
   const [endTime, setEndTime] = useState(usage?.endTime?.slice(0, 5) ?? "");
   const [note, setNote] = useState(usage?.note ?? "");

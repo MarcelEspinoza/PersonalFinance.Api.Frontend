@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Clock, Heart, Loader2, PawPrint, Pencil, Plus, Ticket, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, Heart, List, Loader2, PawPrint, Pencil, Plus, Ticket, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/PageHeader";
 import { GoogleCalendarSyncStatus } from "../../components/GoogleCalendarConnection";
@@ -16,6 +16,7 @@ import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledg
 import { money, shortDate, today } from "../../utils/civilDate";
 import { FormError, ZeusPurchaseDialog, ZeusUsageDialog } from "./ZeusForms";
 import { ZeusCareDialog, ZeusCareSection } from "./ZeusCare";
+import { ZeusCalendar } from "./ZeusCalendar";
 
 export function ZeusPage() {
   const [summary, setSummary] = useState<ZeusSummary | null>(null);
@@ -23,7 +24,8 @@ export function ZeusPage() {
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [buying, setBuying] = useState(false);
-  const [attendance, setAttendance] = useState<{ usage: ZeusUsage | null } | null>(null);
+  const [attendance, setAttendance] = useState<{ usage: ZeusUsage | null; date?: string } | null>(null);
+  const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -262,11 +264,19 @@ export function ZeusPage() {
           <section className="space-y-3" aria-labelledby="zeus-history-title">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="zeus-history-title" className="text-lg font-semibold">Sus días</h2>
+              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-md border p-0.5" role="group" aria-label="Vista de sus días">
+                <Button size="sm" variant={historyView === "calendar" ? "secondary" : "ghost"} aria-pressed={historyView === "calendar"}
+                  onClick={() => setHistoryView("calendar")}><CalendarDays className="h-4 w-4" />Calendario</Button>
+                <Button size="sm" variant={historyView === "list" ? "secondary" : "ghost"} aria-pressed={historyView === "list"}
+                  onClick={() => setHistoryView("list")}><List className="h-4 w-4" />Lista</Button>
+              </div>
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CalendarDays className="h-4 w-4" /><span className="sr-only">Mes del historial</span>
                 <Input type="month" className="w-auto" min="2000-01" max="9998-12" value={month}
                   onChange={event => { if (event.target.value) setMonth(event.target.value); }} />
               </label>
+              </div>
             </div>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap justify-between gap-2 border-b bg-muted/30 px-5 py-3 text-sm">
@@ -275,7 +285,11 @@ export function ZeusPage() {
                   {duration(usedThisMonth)} utilizadas{plannedThisMonth > 0 && ` · ${duration(plannedThisMonth)} previstas`}
                 </strong>
               </div>
-              {usages.length === 0 ? (
+              {historyView === "calendar" ? (
+                <ZeusCalendar month={month} usages={usages} stays={summary?.careStays ?? []} busy={!!busy}
+                  onAdd={date => setAttendance({ usage: null, date })} onEdit={usage => setAttendance({ usage })}
+                  onRemove={usage => void removeUsage(usage)} />
+              ) : usages.length === 0 ? (
                 <div className="space-y-2 p-8 text-center text-sm text-muted-foreground">
                   <PawPrint className="mx-auto h-7 w-7 text-teal-600" />
                   <p>Todavía no hay horas registradas en este mes.</p>
@@ -338,7 +352,7 @@ export function ZeusPage() {
         }} />}
       <ConfirmEntryDialog open={!!confirming} entry={confirmingEntry} busy={!!busy} error={confirmError}
         onOpenChange={open => { if (!open && !busy) { setConfirming(null); setConfirmingPassId(null); } }} onSubmit={values => void confirmCare(values)} />
-      {attendance && <ZeusUsageDialog usage={attendance.usage} onClose={() => setAttendance(null)}
+      {attendance && <ZeusUsageDialog usage={attendance.usage} initialDate={attendance.date} onClose={() => setAttendance(null)}
         onSaved={data => saved(data, attendance.usage ? "Registro de horas corregido." : "Horas registradas. El saldo de sus bonos ya está actualizado.")} />}
     </div>
   );
