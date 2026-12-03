@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Clock, Heart, List, Loader2, PawPrint, Pencil, Plus, Ticket, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, Heart, Link2, List, Loader2, Moon, PawPrint, Pencil, Plus, Ticket, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/PageHeader";
 import { GoogleCalendarSyncStatus } from "../../components/GoogleCalendarConnection";
@@ -9,7 +9,7 @@ import { Input } from "../../components/ui/input";
 import { ConfirmEntryDialog, type ConfirmFormValues } from "../../components/Ledger/ConfirmEntryDialog";
 import { chatErrorMessage } from "../../services/chatService";
 import {
-  ZeusService, duration, isCareForecast, isPassForecast, type ZeusCareProvider, type ZeusCareStay,
+  ZeusService, duration, isCareForecast, isCarePaid, isPassForecast, type ZeusCareProvider, type ZeusCareStay,
   type ZeusExpense, type ZeusPass, type ZeusSummary, type ZeusUsage,
 } from "../../services/zeusService";
 import { EntryDirection, EntryStatus, type MonthlyEntry } from "../../types/ledger";
@@ -26,6 +26,7 @@ export function ZeusPage() {
   const [buying, setBuying] = useState(false);
   const [attendance, setAttendance] = useState<{ usage: ZeusUsage | null; date?: string } | null>(null);
   const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
+  const [showFinishedPasses, setShowFinishedPasses] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -162,6 +163,12 @@ export function ZeusPage() {
   const freeMinutes = (summary?.availableMinutes ?? 0) - plannedMinutes;
   const activePasses = summary?.passes.filter(pass => pass.remainingMinutes > 0) ?? [];
   const currentPass = [...activePasses].reverse()[0];
+  const isPassFinished = (pass: ZeusPass) => pass.remainingMinutes === 0 && (pass.plannedMinutes ?? 0) === 0 && !isPassForecast(pass);
+  const finishedPasses = summary?.passes.filter(isPassFinished) ?? [];
+  const shownPasses = summary?.passes.filter(pass => showFinishedPasses || !isPassFinished(pass)) ?? [];
+  const nightsPaid = daycareStays.filter(isCarePaid).reduce((sum, stay) => sum + stay.amount, 0);
+  const nightsPending = daycareStays.filter(stay => !isCarePaid(stay));
+  const nightsOutstanding = Math.round(nightsPending.reduce((sum, stay) => sum + stay.amount, 0) * 100) / 100;
 
   return (
     <div className="space-y-6">
@@ -195,23 +202,45 @@ export function ZeusPage() {
                     : `${activePasses.length} ${activePasses.length === 1 ? "bono con horas" : "bonos con horas"} · Sin caducidad`}
                 </p>
               </div>
-              <Button onClick={() => setAttendance({ usage: null })} disabled={freeMinutes <= 0 || !!busy}
-                className="bg-white text-teal-900 hover:bg-teal-50">
-                <Clock className="mr-2 h-4 w-4" />Registrar horas
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => setAttendance({ usage: null })} disabled={freeMinutes <= 0 || !!busy}
+                  className="bg-white text-teal-900 hover:bg-teal-50">
+                  <Clock className="mr-2 h-4 w-4" />Registrar horas
+                </Button>
+                <Button onClick={() => setCare({ stay: null })} disabled={!!busy}
+                  className="bg-white/15 text-white hover:bg-white/25">
+                  <Moon className="mr-2 h-4 w-4" />Registrar noches
+                </Button>
+              </div>
             </div>
           </section>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Metric icon={Ticket} label="Horas compradas" value={duration(summary.purchasedMinutes)} />
             <Metric icon={Clock} label="Horas utilizadas en total" value={duration(summary.usedMinutes)} />
             <Metric icon={Heart} label="Invertido en bonos de guardería" value={money(summary.totalSpent)} />
+            <Metric icon={Moon} label="Noches pagadas (aparte del bono)" value={money(nightsPaid)} />
           </div>
+          {nightsOutstanding > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              <span>Falta pagar {money(nightsOutstanding)} de noches a la guardería.</span>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setPaymentStays(nightsPending)}>
+                <Link2 className="mr-2 h-4 w-4" />Gestionar pagos y previsiones
+              </Button>
+            </div>
+          )}
 
           <section className="space-y-3" aria-labelledby="zeus-passes-title">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="zeus-passes-title" className="text-lg font-semibold">Sus bonos</h2>
-              <p className="text-xs text-muted-foreground">Se usa primero el más antiguo</p>
+              <div className="flex flex-wrap items-center gap-3">
+                {finishedPasses.length > 0 && (
+                  <Button variant="ghost" size="sm" aria-pressed={showFinishedPasses} onClick={() => setShowFinishedPasses(value => !value)}>
+                    {showFinishedPasses ? "Ocultar bonos terminados" : `Ver bonos terminados (${finishedPasses.length})`}
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">Se usa primero el más antiguo</p>
+              </div>
             </div>
             {summary.passes.length === 0 ? (
               <Card className="flex flex-col items-center gap-3 border-dashed p-8 text-center">
@@ -222,7 +251,7 @@ export function ZeusPage() {
               </Card>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
-                {summary.passes.map(pass => (
+                {shownPasses.map(pass => (
                   <Card key={pass.id} className="space-y-4 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
@@ -337,14 +366,14 @@ export function ZeusPage() {
           </section>
         </>
       )}
-      {summary && !loading && (
+      {summary && !loading && provider !== "daycare" && (
         <div className="space-y-4">
-          {provider !== "daycare" && <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <CalendarDays className="h-4 w-4" />Mes de las estancias
             <Input aria-label="Mes de las estancias" type="month" className="w-auto" min="2000-01" max="9998-12" value={month}
               onChange={event => { if (event.target.value) setMonth(event.target.value); }} />
-          </label>}
-          <ZeusCareSection provider={provider} stays={summary.careStays ?? []} month={month} showLists={provider !== "daycare"}
+          </label>
+          <ZeusCareSection provider={provider} stays={summary.careStays ?? []} month={month}
             onAdd={() => setCare({ stay: null })} {...stayActions} />
         </div>
       )}

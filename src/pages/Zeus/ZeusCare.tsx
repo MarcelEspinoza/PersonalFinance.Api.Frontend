@@ -214,11 +214,10 @@ export function ZeusStayItem({ stay, busy, onEdit, onRemove, onUnlink, onPay, on
     );
 }
 
-export function ZeusCareSection({ provider, stays, month, showLists = true, onAdd, ...actions }: ZeusStayActions & {
+export function ZeusCareSection({ provider, stays, month, onAdd, ...actions }: ZeusStayActions & {
   provider: ZeusCareProvider;
   stays: ZeusCareStay[];
   month: string;
-  showLists?: boolean;
   onAdd: () => void;
 }) {
   const { busy, onPay } = actions;
@@ -260,12 +259,11 @@ export function ZeusCareSection({ provider, stays, month, showLists = true, onAd
           ))}
         </div>
       </div>
-      {showLists && upcoming.length > 0 && <div className="space-y-2">
+      {upcoming.length > 0 && <div className="space-y-2">
         <h3 className="flex items-center gap-2 font-medium"><CalendarDays className="h-4 w-4" />Próximos cuidados y cargos pactados</h3>
         <Card className="overflow-hidden"><ul className="divide-y">{upcoming.map(renderStay)}</ul></Card>
       </div>}
-      {showLists && <>
-      <h3 className="font-medium">Historial · {monthLabel(Number(month.slice(0, 4)), Number(month.slice(5, 7)))}</h3>
+      <h3 className="font-medium">Historial ·  {monthLabel(Number(month.slice(0, 4)), Number(month.slice(5, 7)))}</h3>
       <Card className="overflow-hidden">
         {visible.length === 0 ? <div className="space-y-2 p-8 text-center text-sm text-muted-foreground">
           <Icon className="mx-auto h-8 w-8 text-violet-500" /><p>No hay estancias registradas este mes.</p>
@@ -273,7 +271,6 @@ export function ZeusCareSection({ provider, stays, month, showLists = true, onAd
           {visible.map(renderStay)}
         </ul>}
       </Card>
-      </>}
     </section>
   );
 }
