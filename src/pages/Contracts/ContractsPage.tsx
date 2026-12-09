@@ -244,7 +244,8 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const unread = (version.status === "explained" || version.status === "stored") && !version.readAt;
-  const canExplain = version.status === "stored" || version.status === "failed";
+  const retrying = version.status === "pending_explanation" && !!version.lastError;
+  const canExplain = version.status === "stored" || version.status === "failed" || retrying;
 
   const run = async (key: string, action: () => Promise<void>, fallback: string) => {
     setBusy(key);
@@ -271,8 +272,8 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
           {canExplain && (
             <Button size="sm" disabled={busy !== null}
               onClick={() => void run("explain", async () => { await ContractsService.explain(version.id); notifyContractsChanged(); onChanged(); }, "No se pudo obtener la explicación.")}>
-              {busy === "explain" ? <Loader2 className="h-4 w-4 animate-spin" /> : version.status === "failed" ? <RotateCcw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-              {busy === "explain" ? "Leyendo…" : version.status === "failed" ? "Reintentar" : "Explícamelo"}
+              {busy === "explain" ? <Loader2 className="h-4 w-4 animate-spin" /> : version.status === "stored" ? <Sparkles className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+              {busy === "explain" ? "Leyendo…" : version.status === "stored" ? "Explícamelo" : "Reintentar"}
             </Button>
           )}
           {unread && (
@@ -291,10 +292,12 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
       {busy === "explain" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA está leyendo el documento. Puede tardar hasta un minuto.</p>
       )}
-      {version.status === "pending_explanation" && busy !== "explain" && (
+      {version.status === "pending_explanation" && !retrying && busy !== "explain" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA lo está leyendo. En unos minutos verás la explicación aquí.</p>
       )}
-      {version.status === "failed" && version.lastError && <p className="text-sm text-negative">{version.lastError}</p>}
+      {(version.status === "failed" || retrying) && version.lastError && busy !== "explain" && (
+        <p className="text-sm text-negative">{version.lastError}</p>
+      )}
       {version.summary && <p className="text-sm">{version.summary}</p>}
       {version.changes.length > 0 && (
         <ul className="space-y-2">
