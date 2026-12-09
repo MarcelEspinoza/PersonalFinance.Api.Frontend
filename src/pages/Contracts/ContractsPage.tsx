@@ -401,11 +401,13 @@ function ContractDetailPanel({ contract, gmailEmail, onEdit, onDeleted, onChange
         </Button>
         <input ref={fileInput} type="file" accept="application/pdf,.pdf,text/plain,.txt" className="hidden"
           onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-        <Button size="sm" variant="outline" disabled={busy !== null}
-          title="Abre Gmail con un correo ya escrito para pedir a la empresa una copia de tu contrato"
-          onClick={() => window.open(contractCopyRequestUrl(contract, gmailEmail), "_blank", "noopener,noreferrer")}>
-          <Mail className="h-4 w-4" /> Pedir copia del contrato
-        </Button>
+        {!contract.versions.some(version => version.source === "manual") && (
+          <Button size="sm" variant="outline" disabled={busy !== null}
+            title="Abre Gmail con un correo ya escrito para pedir a la empresa una copia de tu contrato"
+            onClick={() => window.open(contractCopyRequestUrl(contract, gmailEmail), "_blank", "noopener,noreferrer")}>
+            <Mail className="h-4 w-4" /> Pedir copia del contrato
+          </Button>
+        )}
         <Button size="sm" variant="ghost" className="text-negative" disabled={busy !== null} onClick={() => void remove()}>
           {busy === "delete" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Borrar
         </Button>
