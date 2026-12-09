@@ -181,8 +181,6 @@ export function Dashboard() {
           onSelectMonth={goTo}
         />
 
-        <ContractNoticesCard />
-
         <div className="grid gap-6 lg:grid-cols-2">
           <UpcomingTripsCard />
           <DebtOverviewCard year={selectedYear} month={selectedMonth} />
@@ -207,6 +205,8 @@ export function Dashboard() {
           )}
           {extra === "savings" && <ServiceSavingsCard />}
         </section>
+
+        <ContractNoticesCard />
       </div>
     </div>
   );
