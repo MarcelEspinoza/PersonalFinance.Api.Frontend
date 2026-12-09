@@ -79,7 +79,11 @@ export function isCareForecast(stay: ZeusCareStay) {
 
 export function careStayDescription(stay: ZeusCareStay) {
   if (stay.kind === "cancellation") return "Cancelación sin previo aviso";
-  if (stay.kind === "night") return `${stay.nights} ${stay.nights === 1 ? "noche" : "noches"}`;
+  if (stay.kind === "night") {
+    const nights = `${stay.nights} ${stay.nights === 1 ? "noche" : "noches"}`;
+    if (!stay.startTime) return nights;
+    return `${nights} · entra ${stay.startTime.slice(0, 5)}${stay.endTime ? ` · recoge ${stay.endTime.slice(0, 5)}` : ""}`;
+  }
   return `${stay.startTime?.slice(0, 5)}–${stay.endTime?.slice(0, 5)}`;
 }
 
