@@ -509,7 +509,7 @@ export default function ContractsPage() {
           <Button size="sm" variant="outline" onClick={() => void loadAll()}>Reintentar</Button>
         </div>
       )}
-      <GmailCard state={gmail} onChange={setGmail} />
+      <GmailCard state={gmail} onChange={state => { setGmail(state); void loadAll(); }} />
       {pending.length > 0 && (
         <Card className="space-y-3 p-5">
           <h2 className="flex items-center gap-2 font-semibold"><Inbox className="h-4 w-4" /> Correos sin asignar ({pending.length})</h2>
