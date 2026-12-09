@@ -97,7 +97,7 @@ function GmailCard({ state, onChange }: { state: GmailState | null; onChange: (s
           <h2 className="flex items-center gap-2 font-semibold"><Mail className="h-4 w-4" /> Correos de Gmail</h2>
           <p className="text-sm text-muted-foreground">
             La app solo lee los correos que pongas en una etiqueta de Gmail (por ejemplo, con un filtro automático) y los guarda.
-            La IA solo los explica cuando tú lo pides. Nunca envía, borra ni modifica tus correos.
+            La IA te explica cada correo apenas llega. Nunca envía, borra ni modifica tus correos.
           </p>
         </div>
         {state.connected && (
@@ -292,7 +292,7 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA está leyendo el documento. Puede tardar hasta un minuto.</p>
       )}
       {version.status === "pending_explanation" && busy !== "explain" && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA lo volverá a intentar en unos minutos.</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA lo está leyendo. En unos minutos verás la explicación aquí.</p>
       )}
       {version.status === "failed" && version.lastError && <p className="text-sm text-negative">{version.lastError}</p>}
       {version.summary && <p className="text-sm">{version.summary}</p>}
@@ -397,7 +397,7 @@ function ContractDetailPanel({ contract, gmailEmail, onEdit, onDeleted, onChange
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={onEdit} disabled={busy !== null}><Pencil className="h-4 w-4" /> Editar</Button>
         <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => fileInput.current?.click()}>
-          {busy === "upload" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Subir contrato (PDF o texto)
+          {busy === "upload" ? <><Loader2 className="h-4 w-4 animate-spin" /> Subiendo y analizando…</> : <><Upload className="h-4 w-4" /> Subir contrato (PDF o texto)</>}
         </Button>
         <input ref={fileInput} type="file" accept="application/pdf,.pdf,text/plain,.txt" className="hidden"
           onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
