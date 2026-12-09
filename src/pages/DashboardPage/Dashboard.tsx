@@ -9,6 +9,7 @@ import { MonthHero } from "../../components/Dashboard/MonthHero";
 import { NextMonthsPreview } from "../../components/Dashboard/NextMonthsPreview";
 import { ServiceSavingsCard } from "../../components/Dashboard/ServiceSavingsCard";
 import { UpcomingTripsCard } from "../../components/Dashboard/UpcomingTripsCard";
+import { ContractNoticesCard } from "../../components/Dashboard/ContractNoticesCard";
 import { capitalize } from "../../components/Dashboard/dashboardUtils";
 import { PeriodStatusBadge } from "../../components/Monthly/PeriodStatusBadge";
 import { PageHeader } from "../../components/PageHeader";
@@ -179,6 +180,8 @@ export function Dashboard() {
           pastTotals={isPast ? { income: summary.currentMonthIncome, expense: summary.currentMonthExpense } : null}
           onSelectMonth={goTo}
         />
+
+        <ContractNoticesCard />
 
         <div className="grid gap-6 lg:grid-cols-2">
           <UpcomingTripsCard />
