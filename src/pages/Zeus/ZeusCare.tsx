@@ -56,6 +56,12 @@ export function ZeusCareDialog({ provider, stay, onClose, onSaved }: {
       setError("Indica entre 1 y 365 noches.");
       return;
     }
+    if (kind === "night" && endTime && (!startTime || endTime > startTime)) {
+      setError(startTime
+        ? `Cada noche cubre 24 h: recógelo como tarde a las ${startTime}.`
+        : "Indica también la hora de entrada.");
+      return;
+    }
     if (!Number.isFinite(Number(price)) || Number(price) <= 0) {
       setError("Indica el precio acordado de esta estancia.");
       return;
@@ -63,9 +69,10 @@ export function ZeusCareDialog({ provider, stay, onClose, onSaved }: {
     setError(null);
     setBusy(true);
     try {
+      const withTimes = kind === "day" || (kind === "night" && !!startTime);
       const summary = await ZeusService.saveCare({
-        id, provider, kind, date, startTime: kind === "day" ? `${startTime}:00` : null,
-        endTime: kind === "day" ? `${endTime}:00` : null,
+        id, provider, kind, date, startTime: withTimes ? `${startTime}:00` : null,
+        endTime: withTimes && endTime ? `${endTime}:00` : null,
         nights: kind === "night" ? nightCount : 0, amount: Number(price), note: note || null,
       }, !!stay);
       onSaved(summary, id);
@@ -105,8 +112,16 @@ export function ZeusCareDialog({ provider, stay, onClose, onSaved }: {
                   <Input type="number" min="1" max="365" step="1" value={nights}
                     onChange={event => { setNights(event.target.value); setAgreedPrice(null); }} required />
                 </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className={fieldClass}>Hora de entrada
+                    <Input type="time" step="60" value={startTime} onChange={event => setStartTime(event.target.value)} />
+                  </label>
+                  <label className={fieldClass}>Hora de recogida
+                    <Input type="time" step="60" value={endTime} onChange={event => setEndTime(event.target.value)} />
+                  </label>
+                </div>
                 <p className="text-sm text-muted-foreground">{provider === "daycare"
-                  ? "De 21:00 a 09:00. 1 noche: 28 € · 2: 52 € · 3: 75 € · 4: 96 € · 5: 115 € · desde 6: 21 €/noche. Sin descuento."
+                  ? "Cada noche cubre 24 h desde la hora de entrada: las horas de guardería dentro de ese tiempo no se descuentan del bono. 1 noche: 28 € · 2: 52 € · 3: 75 € · 4: 96 € · 5: 115 € · desde 6: 21 €/noche. Sin descuento."
                   : "30 € por noche. No utiliza los bonos de la guardería."}</p>
               </>
             ) : kind === "day" ? (
