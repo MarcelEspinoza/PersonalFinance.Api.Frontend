@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight, FileText, Info, Loader2 } from "lucide-react";
+import { AlertTriangle, ChevronRight, FileText, Info, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -51,13 +51,26 @@ export function ContractNoticesCard() {
     }
   };
 
+  const explain = async (notice: ContractNotice) => {
+    setBusy(`explain-${notice.versionId}`);
+    setError(null);
+    try {
+      await ContractsService.explain(notice.versionId);
+      notifyContractsChanged();
+    } catch (err) {
+      setError(chatErrorMessage(err, "No se pudo obtener la explicación."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!error && (!notices || notices.length === 0)) return null;
 
   return (
     <section className="space-y-4 rounded-xl border border-amber-300/60 bg-amber-50/60 p-5 dark:border-amber-500/30 dark:bg-amber-500/5"
       aria-label="Avisos de tus contratos">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-semibold"><FileText className="h-4 w-4" /> Cambios en tus contratos</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><FileText className="h-4 w-4" /> Novedades en tus contratos</h2>
         <Button asChild size="sm" variant="ghost"><Link to="/contracts">Ver contratos <ChevronRight className="h-4 w-4" /></Link></Button>
       </div>
       {error ? (
@@ -76,21 +89,37 @@ export function ContractNoticesCard() {
                     : <Info className="h-4 w-4 text-sky-600" aria-label="Informativo" />}
                   {notice.company}
                 </p>
-                <Button size="sm" variant="outline" disabled={busy === notice.versionId} onClick={() => void markRead(notice)}>
-                  {busy === notice.versionId && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Entendido
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {notice.status === "stored" && (
+                    <Button size="sm" disabled={busy !== null} onClick={() => void explain(notice)}>
+                      {busy === `explain-${notice.versionId}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                      {busy === `explain-${notice.versionId}` ? "Leyendo…" : "Explícamelo"}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void markRead(notice)}>
+                    {busy === notice.versionId && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {notice.status === "stored" ? "Ya lo vi" : "Entendido"}
+                  </Button>
+                </div>
               </div>
-              {notice.summary && <p className="mt-1 text-sm text-muted-foreground">{notice.summary}</p>}
-              <p className="mt-2 text-xs font-medium">
-                {moneyImpactLabel(notice.moneyImpact, notice.impactAmount)}
-                {notice.effectiveDate && ` · Desde el ${shortDate(notice.effectiveDate)}`}
-              </p>
-              {notice.actionDescription && (
-                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                  {notice.actionDescription}
-                  {notice.actionDeadline && ` Fecha límite: ${shortDate(notice.actionDeadline)}.`}
+              {notice.status === "stored" ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Llegó un documento nuevo{notice.subject ? `: "${notice.subject}"` : ""}. Está guardado sin explicar.
                 </p>
+              ) : (
+                <>
+                  {notice.summary && <p className="mt-1 text-sm text-muted-foreground">{notice.summary}</p>}
+                  <p className="mt-2 text-xs font-medium">
+                    {moneyImpactLabel(notice.moneyImpact, notice.impactAmount)}
+                    {notice.effectiveDate && ` · Desde el ${shortDate(notice.effectiveDate)}`}
+                  </p>
+                  {notice.actionDescription && (
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                      {notice.actionDescription}
+                      {notice.actionDeadline && ` Fecha límite: ${shortDate(notice.actionDeadline)}.`}
+                    </p>
+                  )}
+                </>
               )}
             </li>
           ))}

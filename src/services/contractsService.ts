@@ -50,7 +50,7 @@ export const ContractsService = {
   createFromPending: async (versionId: string, company: string, service: string | null) =>
     (await apiClient.post<ContractDetail>(`/contracts/pending/${versionId}/create`, { company, service })).data,
   dismiss: async (versionId: string) => { await apiClient.delete(`/contracts/pending/${versionId}`); },
-  retry: async (versionId: string) => { await apiClient.post(`/contracts/versions/${versionId}/retry`); },
+  explain: async (versionId: string) => { await apiClient.post(`/contracts/versions/${versionId}/explain`); },
   markRead: async (versionId: string) => { await apiClient.post(`/contracts/versions/${versionId}/read`); },
   notices: async () => (await apiClient.get<ContractNotice[]>("/contracts/notices")).data,
   gmail: async () => (await apiClient.get<GmailState>("/contracts/gmail")).data,

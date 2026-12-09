@@ -1,6 +1,6 @@
 import type { CivilDate } from "./ledger";
 
-export type ContractVersionStatus = "pending_match" | "pending_explanation" | "explained" | "failed";
+export type ContractVersionStatus = "pending_match" | "stored" | "pending_explanation" | "explained" | "failed";
 export type MoneyImpact = "none" | "increase" | "decrease" | "unknown";
 export type BillingFrequency = "monthly" | "yearly" | "other";
 export type RenewalType = "automatic" | "manual";
@@ -94,6 +94,8 @@ export interface ContractNotice {
   versionId: string;
   contractId: string;
   company: string;
+  status: "stored" | "explained";
+  subject: string | null;
   severity: "money" | "info";
   summary: string | null;
   moneyImpact: MoneyImpact;

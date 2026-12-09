@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, CheckCircle2, ChevronDown, Download, FileText, Inbox, Loader2, Mail, Pencil, Plus, RefreshCw,
-  RotateCcw, Trash2, Upload, X,
+  RotateCcw, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { PageHeader } from "../../components/PageHeader";
 import { Button } from "../../components/ui/button";
@@ -20,6 +20,7 @@ import { ContractFormDialog, billingLabels, renewalLabels } from "./ContractForm
 
 const statusLabels: Record<ContractVersionStatus, string> = {
   pending_match: "Sin asignar",
+  stored: "Guardado, sin explicar",
   pending_explanation: "La IA lo está leyendo",
   explained: "Explicado",
   failed: "No se pudo explicar",
@@ -71,8 +72,8 @@ function GmailCard({ state, onChange }: { state: GmailState | null; onChange: (s
         <div className="space-y-1">
           <h2 className="flex items-center gap-2 font-semibold"><Mail className="h-4 w-4" /> Correos de Gmail</h2>
           <p className="text-sm text-muted-foreground">
-            La app solo lee los correos que pongas en una etiqueta de Gmail (por ejemplo, con un filtro automático).
-            Nunca envía, borra ni modifica tus correos.
+            La app solo lee los correos que pongas en una etiqueta de Gmail (por ejemplo, con un filtro automático) y los guarda.
+            La IA solo los explica cuando tú lo pides. Nunca envía, borra ni modifica tus correos.
           </p>
         </div>
         {state.connected && (
@@ -218,7 +219,8 @@ function PendingItem({ version, contracts, onDone }: {
 function VersionCard({ version, onChanged }: { version: ContractVersion; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const unread = version.status === "explained" && !version.readAt;
+  const unread = (version.status === "explained" || version.status === "stored") && !version.readAt;
+  const canExplain = version.status === "stored" || version.status === "failed";
 
   const run = async (key: string, action: () => Promise<void>, fallback: string) => {
     setBusy(key);
@@ -242,22 +244,31 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canExplain && (
+            <Button size="sm" disabled={busy !== null}
+              onClick={() => void run("explain", async () => { await ContractsService.explain(version.id); notifyContractsChanged(); onChanged(); }, "No se pudo obtener la explicación.")}>
+              {busy === "explain" ? <Loader2 className="h-4 w-4 animate-spin" /> : version.status === "failed" ? <RotateCcw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+              {busy === "explain" ? "Leyendo…" : version.status === "failed" ? "Reintentar" : "Explícamelo"}
+            </Button>
+          )}
           {unread && (
             <Button size="sm" variant="outline" disabled={busy !== null}
               onClick={() => void run("read", async () => { await ContractsService.markRead(version.id); notifyContractsChanged(); onChanged(); }, "No se pudo marcar como leído.")}>
-              {busy === "read" && <Loader2 className="h-4 w-4 animate-spin" />} Entendido
-            </Button>
-          )}
-          {version.status === "failed" && (
-            <Button size="sm" variant="outline" disabled={busy !== null}
-              onClick={() => void run("retry", async () => { await ContractsService.retry(version.id); onChanged(); }, "No se pudo reintentar.")}>
-              {busy === "retry" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Reintentar
+              {busy === "read" && <Loader2 className="h-4 w-4 animate-spin" />} {version.status === "stored" ? "Ya lo vi" : "Entendido"}
             </Button>
           )}
         </div>
       </div>
-      {version.status === "pending_explanation" && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> En unos minutos tendrás la explicación.</p>
+      {version.status === "stored" && busy !== "explain" && (
+        <p className="text-sm text-muted-foreground">
+          Documento guardado. Pulsa "Explícamelo" si quieres que la IA te diga en palabras simples qué cambia.
+        </p>
+      )}
+      {busy === "explain" && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA está leyendo el documento. Puede tardar hasta un minuto.</p>
+      )}
+      {version.status === "pending_explanation" && busy !== "explain" && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> La IA lo volverá a intentar en unos minutos.</p>
       )}
       {version.status === "failed" && version.lastError && <p className="text-sm text-negative">{version.lastError}</p>}
       {version.summary && <p className="text-sm">{version.summary}</p>}
@@ -502,7 +513,7 @@ export default function ContractsPage() {
       {pending.length > 0 && (
         <Card className="space-y-3 p-5">
           <h2 className="flex items-center gap-2 font-semibold"><Inbox className="h-4 w-4" /> Correos sin asignar ({pending.length})</h2>
-          <p className="text-sm text-muted-foreground">No sabemos de qué contrato son. Asígnalos para que la IA te los explique.</p>
+          <p className="text-sm text-muted-foreground">No sabemos de qué contrato son. Asígnalos para guardarlos en su contrato.</p>
           <ul className="space-y-3">
             {pending.map(version => (
               <PendingItem key={version.id} version={version} contracts={contracts ?? []} onDone={openContract} />
@@ -534,7 +545,7 @@ export default function ContractsPage() {
                         {!contract.isActive && <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal">Inactivo</span>}
                         {contract.unreadCount > 0 && (
                           <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
-                            {contract.unreadCount} {contract.unreadCount === 1 ? "cambio nuevo" : "cambios nuevos"}
+                            {contract.unreadCount} {contract.unreadCount === 1 ? "novedad" : "novedades"}
                           </span>
                         )}
                       </p>
