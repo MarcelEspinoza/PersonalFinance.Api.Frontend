@@ -41,6 +41,30 @@ function fileSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+function contractCopyRequestUrl(contract: ContractDetail, gmailEmail: string | null) {
+  const service = contract.service ? ` (${contract.service})` : "";
+  const subject = `Solicitud de copia de mi contrato con ${contract.company}`;
+  const body = [
+    "Hola:",
+    "",
+    `Soy cliente de ${contract.company}${service}. Les pido una copia completa de mi contrato y de las condiciones generales y particulares que tengo vigentes hoy, incluyendo el precio, la permanencia y la forma de darme de baja.`,
+    "",
+    "Lo solicito según el artículo 63 del Real Decreto Legislativo 1/2007 (Ley General para la Defensa de los Consumidores y Usuarios) y el artículo 15 del Reglamento (UE) 2016/679 (RGPD). Les agradeceré que me lo envíen en PDF a este correo en el plazo de un mes.",
+    "",
+    "Mis datos para identificarme:",
+    "- Nombre y apellidos: ",
+    "- DNI/NIE: ",
+    "- Número de cliente o de contrato: ",
+    "",
+    "Gracias.",
+  ].join("\n");
+  const params = [
+    ["view", "cm"], ["fs", "1"], ["su", subject], ["body", body],
+    ...(gmailEmail ? [["authuser", gmailEmail]] : []),
+  ].map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+  return `https://mail.google.com/mail/?${params}`;
+}
+
 function GmailCard({ state, onChange }: { state: GmailState | null; onChange: (state: GmailState) => void }) {
   const [label, setLabel] = useState(state?.label ?? "");
   const [busy, setBusy] = useState<string | null>(null);
@@ -316,8 +340,9 @@ function VersionCard({ version, onChanged }: { version: ContractVersion; onChang
   );
 }
 
-function ContractDetailPanel({ contract, onEdit, onDeleted, onChanged }: {
+function ContractDetailPanel({ contract, gmailEmail, onEdit, onDeleted, onChanged }: {
   contract: ContractDetail;
+  gmailEmail: string | null;
   onEdit: () => void;
   onDeleted: () => void;
   onChanged: () => void;
@@ -376,6 +401,11 @@ function ContractDetailPanel({ contract, onEdit, onDeleted, onChanged }: {
         </Button>
         <input ref={fileInput} type="file" accept="application/pdf,.pdf,text/plain,.txt" className="hidden"
           onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+        <Button size="sm" variant="outline" disabled={busy !== null}
+          title="Abre Gmail con un correo ya escrito para pedir a la empresa una copia de tu contrato"
+          onClick={() => window.open(contractCopyRequestUrl(contract, gmailEmail), "_blank", "noopener,noreferrer")}>
+          <Mail className="h-4 w-4" /> Pedir copia del contrato
+        </Button>
         <Button size="sm" variant="ghost" className="text-negative" disabled={busy !== null} onClick={() => void remove()}>
           {busy === "delete" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Borrar
         </Button>
@@ -403,7 +433,7 @@ function ContractDetailPanel({ contract, onEdit, onDeleted, onChanged }: {
         <h3 className="font-semibold">Historial de documentos y cambios</h3>
         {contract.versions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Todavía no hay documentos. Sube el contrato o espera a que llegue un correo de {contract.company} a tu etiqueta de Gmail.
+            Todavía no hay documentos. Sube el contrato, pídele una copia a {contract.company} con "Pedir copia del contrato" o espera a que llegue un correo suyo a tu etiqueta de Gmail.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -560,7 +590,7 @@ export default function ContractsPage() {
                   </button>
                   {expanded && (
                     detail?.id === contract.id ? (
-                      <ContractDetailPanel contract={detail} onEdit={() => setFormContract(detail)}
+                      <ContractDetailPanel contract={detail} gmailEmail={gmail?.connected ? gmail.email : null} onEdit={() => setFormContract(detail)}
                         onChanged={refreshExpanded}
                         onDeleted={() => { setExpandedId(null); setDetail(null); void loadAll(); }} />
                     ) : detailLoading ? (
